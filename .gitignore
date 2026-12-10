@@ -1,0 +1,12 @@
+﻿.venv/
+.venv*/
+__pycache__/
+*.py[cod]
+*.db
+instance/
+build/
+dist/
+dist_docx/
+build_docx/
+*.spec
+.vscode/

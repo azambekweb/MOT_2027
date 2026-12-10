@@ -1,0 +1,63 @@
+{% extends "admin/admin_base.html" %}
+
+{% block title %}Рӯйхати тестҳо{% endblock %}
+
+{% block content %}
+<div class="tests-header">
+    <h2><i class="fas fa-list"></i> Рӯйхати тестҳо</h2>
+    <a href="{{ url_for('create_test') }}" class="btn btn-success"><i class="fas fa-plus"></i> Эҷоди тести нав</a>
+</div>
+
+{% if tests %}
+<table class="data-table">
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Номи тест</th>
+            <th>SC</th>
+            <th>MC</th>
+            <th>MT</th>
+            <th>Ҳолат</th>
+            <th>Амалҳо</th>
+        </thead>
+    <tbody>
+        {% for test in tests %}
+        <tr>
+            <td>{{ test.id }}</td>
+            <td><a href="{{ url_for('view_test', test_id=test.id) }}">{{ test.title }}</a></td>
+            <td>{{ test.sc_count or 0 }}</td>
+            <td>{{ test.mc_count or 0 }}</td>
+            <td>{{ test.mt_count or 0 }}</td>
+            <td>{% if test.is_active %}<span class="badge-success">Фаол</span>{% else %}<span class="badge-danger">Ғайрифаол</span>{% endif %}</td>
+            <td class="actions">
+                <form method="POST" action="{{ url_for('toggle_test', test_id=test.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="btn-sm btn-warning" type="submit">{% if test.is_active %}Ғайрифаол{% else %}Фаол{% endif %}</button></form>
+                <form method="POST" action="{{ url_for('delete_test', test_id=test.id) }}" onsubmit="return confirm('Тестро нест кунам?')"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="btn-sm btn-danger" type="submit">Нест</button></form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<div class="empty-state">
+    <div class="empty-icon">📝</div>
+    <h3>Ҳеҷ тесте вуҷуд надорад</h3>
+    <a href="{{ url_for('create_test') }}" class="btn btn-success">+ Эҷоди тести нав</a>
+</div>
+{% endif %}
+
+<style>
+.tests-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:25px}
+.data-table{width:100%;background:white;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.1);border-collapse:collapse}
+.data-table th{background:#34495e;color:white;padding:12px;text-align:left}
+.data-table td{padding:10px 12px;border-bottom:1px solid #ecf0f1}
+.badge-success{background:#2ecc71;color:white;padding:4px 12px;border-radius:20px;font-size:12px}
+.badge-danger{background:#e74c3c;color:white;padding:4px 12px;border-radius:20px;font-size:12px}
+.actions{display:flex;gap:8px}
+.btn-sm{padding:5px 12px;border-radius:6px;text-decoration:none;font-size:12px}
+.btn-warning{background:#e67e22;color:white}
+.btn-danger{background:#e74c3c;color:white}
+.empty-state{text-align:center;padding:60px;background:white;border-radius:12px}
+.empty-icon{font-size:64px;margin-bottom:15px}
+@media(max-width:768px){.tests-header{flex-direction:column;gap:15px}.data-table{display:block;overflow-x:auto}}
+</style>
+{% endblock %}

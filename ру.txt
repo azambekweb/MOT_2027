@@ -1,0 +1,1112 @@
+коди пураи .py-ҳоронавис
+Ман ба шумо кодҳои пурраи ҳамаи файлҳои .py-ро медиҳам:
+
+1. requirements.txt
+txt
+Flask==2.3.3
+Flask-SQLAlchemy==3.1.1
+Flask-Login==0.6.2
+openpyxl==3.1.2
+pytz==2023.3
+2. models.py
+python
+from flask_sqlalchemy import SQLAlchemy
+from datetime import datetime
+import random
+import string
+
+db = SQLAlchemy()
+
+class Group(db.Model):
+    __table_args__ = {'extend_existing': True}
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(50), unique=True, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    students = db.relationship('Student', backref='group_ref', lazy=True, cascade='all, delete-orphan')
+
+class Student(db.Model):
+    __table_args__ = {'extend_existing': True}
+    id = db.Column(db.Integer, primary_key=True)
+    first_name = db.Column(db.String(50), nullable=False)
+    last_name = db.Column(db.String(50), nullable=False)
+    father_name = db.Column(db.String(50), nullable=False)
+    group_name = db.Column(db.String(50), nullable=False)
+    group_id = db.Column(db.Integer, db.ForeignKey('group.id', ondelete='SET NULL'), nullable=True)
+    code = db.Column(db.String(20), unique=True, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    deleted_at = db.Column(db.DateTime, nullable=True)
+    is_active = db.Column(db.Boolean, default=True)
+    
+    def generate_code(self):
+        random_digits = ''.join(random.choices(string.digits, k=2))
+        self.code = f"100-{random_digits}"
+        return self.code
+    
+    def soft_delete(self):
+        self.is_active = False
+        self.deleted_at = datetime.utcnow()
+
+class StudentStats(db.Model):
+    __table_args__ = {'extend_existing': True}
+    id = db.Column(db.Integer, primary_key=True)
+    total_students_ever = db.Column(db.Integer, default=0)
+    last_updated = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    @classmethod
+    def increment_total(cls):
+        stats = cls.query.first()
+        if not stats:
+            stats = cls(total_students_ever=1)
+            db.session.add(stats)
+        else:
+            stats.total_students_ever += 1
+            stats.last_updated = datetime.utcnow()
+        db.session.commit()
+        return stats.total_students_ever
+
+class Test(db.Model):
+    __table_args__ = {'extend_existing': True}
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(100), nullable=False)
+    description = db.Column(db.Text)
+    time_limit = db.Column(db.Integer, default=50)
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    questions = db.relationship('Question', backref='test', lazy=True, cascade='all, delete-orphan')
+    attempts = db.relationship('TestAttempt', backref='test', lazy=True, cascade='all, delete-orphan')
+    high_scores = db.relationship('HighScore', backref='test', lazy=True, cascade='all, delete-orphan')
+
+class Question(db.Model):
+    __table_args__ = {'extend_existing': True}
+    id = db.Column(db.Integer, primary_key=True)
+    test_id = db.Column(db.Integer, db.ForeignKey('test.id', ondelete='CASCADE'), nullable=False)
+    question_type = db.Column(db.String(10))  # SC, MC, MT
+    question_text = db.Column(db.Text, nullable=False)
+    options = db.Column(db.Text)  # JSON format
+    correct_answers = db.Column(db.Text)  # JSON format
+    points = db.Column(db.Integer, default=0)
+
+class TestAttempt(db.Model):
+    __table_args__ = {'extend_existing': True}
+    id = db.Column(db.Integer, primary_key=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('student.id', ondelete='SET NULL'), nullable=True)
+    test_id = db.Column(db.Integer, db.ForeignKey('test.id', ondelete='CASCADE'), nullable=False)
+    start_time = db.Column(db.DateTime, default=datetime.utcnow)
+    end_time = db.Column(db.DateTime)
+    score = db.Column(db.Float, default=0)
+    max_score = db.Column(db.Float, default=100)
+    answers = db.Column(db.Text)  # JSON format
+    completed = db.Column(db.Boolean, default=False)
+    
+    student = db.relationship('Student', backref='attempts')
+
+class HighScore(db.Model):
+    __table_args__ = {'extend_existing': True}
+    id = db.Column(db.Integer, primary_key=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('student.id', ondelete='SET NULL'), nullable=True)
+    test_id = db.Column(db.Integer, db.ForeignKey('test.id', ondelete='CASCADE'), nullable=False)
+    score = db.Column(db.Float, nullable=False)
+    max_score = db.Column(db.Float, default=100)
+    achieved_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    student = db.relationship('Student', backref='high_scores')
+
+class GroupTest(db.Model):
+    __table_args__ = {'extend_existing': True}
+    id = db.Column(db.Integer, primary_key=True)
+    group_name = db.Column(db.String(50), nullable=False)
+    test_id = db.Column(db.Integer, db.ForeignKey('test.id', ondelete='CASCADE'), nullable=False)
+    assigned_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    test = db.relationship('Test', backref='group_test_assignments')
+    
+    def __repr__(self):
+        return f"<GroupTest {self.group_name} -> Test {self.test_id}>"
+3. app.py (қисми 1 - импортҳо ва танзимот)
+python
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, session
+from models import db, Group, Student, StudentStats, Test, Question, TestAttempt, HighScore, GroupTest
+from datetime import datetime, timedelta
+import json
+import random
+import string
+from openpyxl import Workbook
+from flask import send_file
+import io
+import os
+import pytz
+
+app = Flask(__name__)
+app.config['SECRET_KEY'] = 'your-secret-key-here'
+app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///test_center.db'
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+db.init_app(app)
+
+# Вақти Тоҷикистон (GMT+5)
+TAJIKISTAN_TZ = pytz.timezone('Asia/Dushanbe')
+TAJIKISTAN_OFFSET = timedelta(hours=5)
+
+def get_tajikistan_time():
+    """Баргардонидани вақти ҷории Тоҷикистон"""
+    utc_now = datetime.utcnow()
+    utc_now = utc_now.replace(tzinfo=pytz.utc)
+    tajikistan_now = utc_now.astimezone(TAJIKISTAN_TZ)
+    return tajikistan_now
+
+def format_tajikistan_time(dt, format='%d.%m.%Y %H:%M'):
+    """Формат кардани вақт ба формати дилхоҳ бо вақти Тоҷикистон"""
+    if dt is None:
+        return '-'
+    
+    if dt.tzinfo is None:
+        dt = pytz.utc.localize(dt)
+    
+    tajikistan_dt = dt.astimezone(TAJIKISTAN_TZ)
+    return tajikistan_dt.strftime(format)
+
+def get_points_for_type(q_type, correct_count):
+    if q_type == 'SC':
+        return 2
+    elif q_type == 'MC':
+        return 5
+    elif q_type == 'MT':
+        if correct_count == 4:
+            return 9
+        elif correct_count == 3:
+            return 6
+        elif correct_count == 2:
+            return 2
+    return 0
+
+def save_question(test_id, q_type, q_text, options, correct):
+    points = get_points_for_type(q_type, len(correct))
+    
+    question = Question(
+        test_id=test_id,
+        question_type=q_type,
+        question_text=q_text,
+        options=json.dumps(options),
+        correct_answers=json.dumps(correct),
+        points=points
+    )
+    db.session.add(question)
+4. app.py (қисми 2 - роутҳои асосӣ ва донишҷӯ)
+python
+# ==================== РОУТҲОИ АСОСӢ ====================
+@app.route('/')
+def index():
+    return render_template('index.html')
+
+@app.route('/student/login', methods=['POST'])
+def student_login():
+    code = request.form.get('code')
+    student = Student.query.filter_by(code=code, is_active=True).first()
+    
+    if student:
+        session['student_id'] = student.id
+        existing_attempt = TestAttempt.query.filter_by(
+            student_id=student.id, 
+            completed=True
+        ).first()
+        
+        if existing_attempt:
+            flash('Шумо аллакай тест супоридаед!', 'warning')
+            return redirect(url_for('student_results'))
+        
+        # Санҷидани тести интихобшуда барои гурӯҳ
+        group_test = GroupTest.query.filter_by(group_name=student.group_name).first()
+        if group_test:
+            session['group_test_id'] = group_test.test_id
+        else:
+            session['group_test_id'] = None
+            
+        return redirect(url_for('student_dashboard'))
+    
+    flash('Коди нодуруст!', 'danger')
+    return redirect(url_for('index'))
+
+@app.route('/student/dashboard')
+def student_dashboard():
+    if 'student_id' not in session:
+        return redirect(url_for('index'))
+    
+    student = Student.query.get(session['student_id'])
+    
+    # Агар барои гурӯҳ тест интихоб шуда бошад
+    if session.get('group_test_id'):
+        active_test = Test.query.filter_by(id=session['group_test_id'], is_active=True).first()
+    else:
+        active_test = Test.query.filter_by(is_active=True).first()
+    
+    return render_template('student/student_dashboard.html', 
+                         student=student, 
+                         active_test=active_test)
+
+@app.route('/student/start_test/<int:test_id>')
+def start_test(test_id):
+    if 'student_id' not in session:
+        return redirect(url_for('index'))
+    
+    existing_attempt = TestAttempt.query.filter_by(
+        student_id=session['student_id'],
+        test_id=test_id,
+        completed=False
+    ).first()
+    
+    if existing_attempt:
+        return redirect(url_for('take_test', attempt_id=existing_attempt.id))
+    
+    test = Test.query.get_or_404(test_id)
+    attempt = TestAttempt(
+        student_id=session['student_id'],
+        test_id=test_id,
+        start_time=datetime.utcnow()
+    )
+    
+    db.session.add(attempt)
+    db.session.commit()
+    
+    return redirect(url_for('take_test', attempt_id=attempt.id))
+
+@app.route('/student/take_test/<int:attempt_id>')
+def take_test(attempt_id):
+    if 'student_id' not in session:
+        return redirect(url_for('index'))
+    
+    attempt = TestAttempt.query.get_or_404(attempt_id)
+    if attempt.completed:
+        return redirect(url_for('student_results'))
+    
+    test = attempt.test
+    questions = Question.query.filter_by(test_id=test.id).all()
+    
+    for q in questions:
+        q.options_list = json.loads(q.options) if q.options else []
+        q.correct_list = json.loads(q.correct_answers) if q.correct_answers else []
+        
+        if q.question_type == 'MT':
+            left_items = q.options_list[:4].copy()
+            right_items = q.options_list[4:].copy()
+            
+            random.shuffle(left_items)
+            random.shuffle(right_items)
+            
+            original_mapping = {}
+            for i in range(4):
+                city = q.options_list[4 + i]
+                region_letter = q.correct_list[i]
+                region_index = ord(region_letter) - 65
+                region = q.options_list[region_index]
+                original_mapping[city] = region
+            
+            new_correct = []
+            for shuffled_city in right_items:
+                correct_region = original_mapping[shuffled_city]
+                region_index = left_items.index(correct_region)
+                new_correct.append(chr(65 + region_index))
+            
+            q.mt_left = left_items
+            q.mt_right = right_items
+            q.mt_correct = new_correct
+    
+    end_time = attempt.start_time + timedelta(minutes=test.time_limit)
+    time_left = max(0, int((end_time - datetime.utcnow()).total_seconds()))
+    
+    return render_template('student/take_test.html',
+                         attempt=attempt,
+                         test=test,
+                         questions=questions,
+                         time_left=time_left,
+                         format_tajikistan_time=format_tajikistan_time)
+
+@app.route('/student/submit_test/<int:attempt_id>', methods=['POST'])
+def submit_test(attempt_id):
+    if 'student_id' not in session:
+        return redirect(url_for('index'))
+    
+    attempt = TestAttempt.query.get_or_404(attempt_id)
+    if attempt.completed:
+        return redirect(url_for('student_results'))
+    
+    answers = {}
+    total_score = 0
+    
+    questions = Question.query.filter_by(test_id=attempt.test_id).all()
+    
+    for q in questions:
+        if q.question_type == 'SC':
+            answer = request.form.get(f'q_{q.id}')
+            if answer:
+                answers[str(q.id)] = answer
+                correct = json.loads(q.correct_answers)[0]
+                if answer == correct:
+                    total_score += 2
+            else:
+                answers[str(q.id)] = ''
+                    
+        elif q.question_type == 'MC':
+            answers_list = request.form.getlist(f'q_{q.id}')
+            if answers_list:
+                answers[str(q.id)] = answers_list
+                correct = set(json.loads(q.correct_answers))
+                selected = set(answers_list)
+                if selected == correct:
+                    total_score += 5
+            else:
+                answers[str(q.id)] = []
+                    
+        elif q.question_type == 'MT':
+            matching_data = {}
+            mt_score = request.form.get(f'mt_score_{q.id}')
+            
+            for i in range(1, 5):
+                val = request.form.get(f'q_{q.id}_{i}')
+                if val:
+                    matching_data[str(i)] = val
+                else:
+                    matching_data[str(i)] = ''
+            
+            answers[str(q.id)] = matching_data
+            
+            if mt_score:
+                try:
+                    correct_count = int(mt_score)
+                    if correct_count == 4:
+                        total_score += 9
+                    elif correct_count == 3:
+                        total_score += 6
+                    elif correct_count == 2:
+                        total_score += 2
+                except ValueError:
+                    pass
+    
+    attempt.answers = json.dumps(answers)
+    attempt.score = total_score
+    attempt.end_time = datetime.utcnow()
+    attempt.completed = True
+    
+    if total_score >= 95:
+        existing_high = HighScore.query.filter_by(
+            student_id=attempt.student_id,
+            test_id=attempt.test_id
+        ).first()
+        
+        if not existing_high:
+            high_score = HighScore(
+                student_id=attempt.student_id,
+                test_id=attempt.test_id,
+                score=total_score,
+                max_score=100,
+                achieved_at=datetime.utcnow()
+            )
+            db.session.add(high_score)
+    
+    db.session.commit()
+    
+    return redirect(url_for('student_results'))
+
+@app.route('/student/results')
+def student_results():
+    if 'student_id' not in session:
+        return redirect(url_for('index'))
+    
+    attempts = TestAttempt.query.filter_by(
+        student_id=session['student_id'],
+        completed=True
+    ).all()
+    
+    return render_template('student/results.html', 
+                         attempts=attempts,
+                         format_tajikistan_time=format_tajikistan_time)
+
+@app.route('/student/logout')
+def student_logout():
+    session.pop('student_id', None)
+    session.pop('group_test_id', None)
+    return redirect(url_for('index'))
+5. app.py (қисми 3 - роутҳои админ)
+python
+# ==================== РОУТҲОИ АДМИН ====================
+@app.route('/admin/login', methods=['GET', 'POST'])
+def admin_login():
+    if request.method == 'POST':
+        username = request.form.get('username')
+        password = request.form.get('password')
+        
+        if username == 'admin' and password == 'admin123':
+            session['admin'] = True
+            if 'app_start_time' not in session:
+                session['app_start_time'] = format_tajikistan_time(get_tajikistan_time(), '%d.%m.%Y %H:%M:%S')
+            return redirect(url_for('admin_dashboard'))
+        else:
+            flash('Номи корбарӣ ё пароли нодуруст!', 'danger')
+    
+    return render_template('admin/login.html')
+
+@app.route('/admin/dashboard')
+def admin_dashboard():
+    if not session.get('admin'):
+        return redirect(url_for('admin_login'))
+    
+    current_time = get_tajikistan_time()
+    
+    active_students = Student.query.filter_by(is_active=True).count()
+    total_students = Student.query.count()
+    total_tests = Test.query.count()
+    active_tests = Test.query.filter_by(is_active=True).count()
+    inactive_tests = total_tests - active_tests
+    active_attempts = TestAttempt.query.filter_by(completed=False).count()
+    total_attempts = TestAttempt.query.count()
+    
+    high_scores = HighScore.query.filter(HighScore.score >= 95).order_by(HighScore.score.desc()).all()
+    high_scores_count = len(high_scores)
+    
+    today_start = datetime.now(TAJIKISTAN_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+    today_end = today_start + timedelta(days=1)
+    
+    today_start_utc = today_start.astimezone(pytz.utc).replace(tzinfo=None)
+    today_end_utc = today_end.astimezone(pytz.utc).replace(tzinfo=None)
+    
+    completed_today = TestAttempt.query.filter(
+        TestAttempt.completed == True,
+        TestAttempt.end_time >= today_start_utc,
+        TestAttempt.end_time < today_end_utc
+    ).count()
+    
+    new_students_today = Student.query.filter(
+        Student.created_at >= today_start_utc,
+        Student.created_at < today_end_utc
+    ).count()
+    
+    student_growth = []
+    for month in range(1, 13):
+        count = Student.query.filter(db.extract('month', Student.created_at) == month).count()
+        student_growth.append(count)
+    
+    return render_template('admin/dashboard.html',
+                         current_time=format_tajikistan_time(current_time, '%d.%m.%Y %H:%M:%S'),
+                         app_start_time=session.get('app_start_time', format_tajikistan_time(current_time, '%d.%m.%Y %H:%M:%S')),
+                         active_students=active_students,
+                         total_students=total_students,
+                         total_tests=total_tests,
+                         active_tests=active_tests,
+                         inactive_tests=inactive_tests,
+                         active_attempts=active_attempts,
+                         total_attempts=total_attempts,
+                         high_scores=high_scores,
+                         high_scores_count=high_scores_count,
+                         completed_today=completed_today,
+                         new_students_today=new_students_today,
+                         student_growth=student_growth,
+                         format_tajikistan_time=format_tajikistan_time)
+
+@app.route('/admin/students', methods=['GET', 'POST'])
+def admin_students():
+    if not session.get('admin'):
+        return redirect(url_for('admin_login'))
+    
+    if request.method == 'POST':
+        first_name = request.form.get('first_name')
+        last_name = request.form.get('last_name')
+        father_name = request.form.get('father_name')
+        group_name = request.form.get('group_name')
+        
+        student = Student(
+            first_name=first_name,
+            last_name=last_name,
+            father_name=father_name,
+            group_name=group_name,
+            is_active=True
+        )
+        student.generate_code()
+        
+        db.session.add(student)
+        db.session.flush()
+        
+        StudentStats.increment_total()
+        db.session.commit()
+        
+        flash(f'Донишҷӯ бо коди {student.code} сабт шуд', 'success')
+        return redirect(url_for('admin_students'))
+    
+    students = Student.query.filter_by(is_active=True).all()
+    groups = Group.query.all()
+    tests = Test.query.all()
+    
+    for student in students:
+        latest_attempt = TestAttempt.query.filter_by(
+            student_id=student.id,
+            completed=True
+        ).order_by(TestAttempt.end_time.desc()).first()
+        
+        if latest_attempt:
+            student.last_score = latest_attempt.score
+            student.start_time = latest_attempt.start_time
+        else:
+            student.last_score = '-'
+            student.start_time = '-'
+    
+    for group in groups:
+        group_test = GroupTest.query.filter_by(group_name=group.name).first()
+        group.selected_test_id = group_test.test_id if group_test else None
+    
+    return render_template('admin/students.html', 
+                         students=students, 
+                         groups=groups, 
+                         tests=tests,
+                         format_tajikistan_time=format_tajikistan_time)
+
+@app.route('/admin/delete_student/<int:student_id>')
+def delete_student(student_id):
+    if not session.get('admin'):
+        return redirect(url_for('admin_login'))
+    
+    student = Student.query.get_or_404(student_id)
+    student.soft_delete()
+    db.session.commit()
+    
+    flash(f'Донишҷӯ нест карда шуд', 'success')
+    return redirect(url_for('admin_students'))
+
+@app.route('/admin/delete_group/<string:group_name>')
+def delete_group(group_name):
+    if not session.get('admin'):
+        return redirect(url_for('admin_login'))
+    
+    students = Student.query.filter_by(group_name=group_name, is_active=True).all()
+    for student in students:
+        student.soft_delete()
+    
+    db.session.commit()
+    flash(f'Гурӯҳ нест карда шуд', 'success')
+    return redirect(url_for('admin_students'))
+
+@app.route('/admin/delete_all_students')
+def delete_all_students():
+    if not session.get('admin'):
+        return redirect(url_for('admin_login'))
+    
+    students = Student.query.filter_by(is_active=True).all()
+    for student in students:
+        student.soft_delete()
+    
+    db.session.commit()
+    flash('Ҳамаи донишҷӯён нест карда шуданд', 'success')
+    return redirect(url_for('admin_students'))
+
+@app.route('/admin/export_students')
+def export_students():
+    if not session.get('admin'):
+        return redirect(url_for('admin_login'))
+    
+    group_name = request.args.get('group', 'all')
+    
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Донишҷӯён"
+    
+    headers = ['Ном', 'Насаб', 'Номи падар', 'Гурӯҳ', 'Код', 'Балл', 'Соати оғоз', 'Сана']
+    ws.append(headers)
+    
+    if group_name and group_name != 'all':
+        students = Student.query.filter_by(group_name=group_name, is_active=True).all()
+        filename = f"students_{group_name}.xlsx"
+    else:
+        students = Student.query.filter_by(is_active=True).all()
+        filename = "all_students.xlsx"
+    
+    for student in students:
+        latest_attempt = TestAttempt.query.filter_by(
+            student_id=student.id,
+            completed=True
+        ).order_by(TestAttempt.end_time.desc()).first()
+        
+        if latest_attempt:
+            score = latest_attempt.score
+            start_time = format_tajikistan_time(latest_attempt.start_time, '%H:%M')
+            date = format_tajikistan_time(latest_attempt.start_time, '%Y-%m-%d')
+        else:
+            score = '-'
+            start_time = '-'
+            date = '-'
+        
+        ws.append([
+            student.first_name,
+            student.last_name,
+            student.father_name,
+            student.group_name,
+            student.code,
+            score,
+            start_time,
+            date
+        ])
+    
+    for column in ws.columns:
+        max_length = 0
+        column_letter = column[0].column_letter
+        for cell in column:
+            try:
+                if len(str(cell.value)) > max_length:
+                    max_length = len(str(cell.value))
+            except:
+                pass
+        adjusted_width = min(max_length + 2, 30)
+        ws.column_dimensions[column_letter].width = adjusted_width
+    
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+    
+    return send_file(
+        output,
+        mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        download_name=filename,
+        as_attachment=True
+    )
+
+@app.route('/admin/create_group', methods=['POST'])
+def create_group():
+    if not session.get('admin'):
+        return redirect(url_for('admin_login'))
+    
+    group_name = request.form.get('group_name')
+    
+    if not group_name:
+        flash('Лутфан номи гурӯҳро ворид кунед!', 'danger')
+        return redirect(url_for('admin_students'))
+    
+    existing_group = Group.query.filter_by(name=group_name).first()
+    
+    if existing_group:
+        flash(f'Гурӯҳи "{group_name}" аллакай вуҷуд дорад!', 'warning')
+    else:
+        new_group = Group(name=group_name)
+        db.session.add(new_group)
+        db.session.commit()
+        flash(f'Гурӯҳи "{group_name}" бомуваффақият эҷод шуд!', 'success')
+    
+    return redirect(url_for('admin_students'))
+
+@app.route('/admin/set_group_test', methods=['POST'])
+def set_group_test():
+    if not session.get('admin'):
+        return jsonify({'error': 'Not authorized'}), 401
+    
+    data = request.get_json()
+    group_name = data.get('group_name')
+    test_id = data.get('test_id')
+    
+    if not group_name or not test_id:
+        return jsonify({'error': 'Missing data'}), 400
+    
+    existing = GroupTest.query.filter_by(group_name=group_name).first()
+    
+    if existing:
+        existing.test_id = test_id
+        existing.assigned_at = datetime.utcnow()
+    else:
+        new_assignment = GroupTest(group_name=group_name, test_id=test_id)
+        db.session.add(new_assignment)
+    
+    db.session.commit()
+    return jsonify({'success': True, 'message': f'Тест барои гурӯҳи {group_name} интихоб шуд'})
+6. app.py (қисми 4 - роутҳои тестҳо)
+python
+@app.route('/admin/create_test', methods=['GET', 'POST'])
+def create_test():
+    if not session.get('admin'):
+        return redirect(url_for('admin_login'))
+    
+    if request.method == 'POST':
+        title = request.form.get('title')
+        description = request.form.get('description')
+        
+        test = Test(
+            title=title,
+            description=description,
+            time_limit=50
+        )
+        db.session.add(test)
+        db.session.flush()
+        
+        file = request.files['test_file']
+        if file and file.filename.endswith('.txt'):
+            content = file.read().decode('utf-8')
+            lines = content.split('\n')
+            
+            current_type = None
+            current_question = None
+            current_options = []
+            current_correct = []
+            mt_left_items = []
+            mt_right_items = []
+            
+            i = 0
+            while i < len(lines):
+                line = lines[i].strip()
+                
+                if not line:
+                    i += 1
+                    continue
+                
+                if line == '[SC]':
+                    if current_question and current_type:
+                        if current_type == 'MT':
+                            all_options = mt_left_items + mt_right_items
+                            save_question(test.id, current_type, current_question, all_options, current_correct)
+                        else:
+                            save_question(test.id, current_type, current_question, current_options, current_correct)
+                    
+                    current_type = 'SC'
+                    current_question = None
+                    current_options = []
+                    current_correct = []
+                    mt_left_items = []
+                    mt_right_items = []
+                    i += 1
+                    continue
+                    
+                elif line == '[MC]':
+                    if current_question and current_type:
+                        if current_type == 'MT':
+                            all_options = mt_left_items + mt_right_items
+                            save_question(test.id, current_type, current_question, all_options, current_correct)
+                        else:
+                            save_question(test.id, current_type, current_question, current_options, current_correct)
+                    
+                    current_type = 'MC'
+                    current_question = None
+                    current_options = []
+                    current_correct = []
+                    mt_left_items = []
+                    mt_right_items = []
+                    i += 1
+                    continue
+                    
+                elif line == '[MT]':
+                    if current_question and current_type:
+                        if current_type == 'MT':
+                            all_options = mt_left_items + mt_right_items
+                            save_question(test.id, current_type, current_question, all_options, current_correct)
+                        else:
+                            save_question(test.id, current_type, current_question, current_options, current_correct)
+                    
+                    current_type = 'MT'
+                    current_question = None
+                    current_options = []
+                    current_correct = []
+                    mt_left_items = []
+                    mt_right_items = []
+                    i += 1
+                    continue
+                
+                if line.startswith('?'):
+                    if current_question and current_type:
+                        if current_type == 'MT' and mt_left_items and mt_right_items:
+                            all_options = mt_left_items + mt_right_items
+                            save_question(test.id, current_type, current_question, all_options, current_correct)
+                        elif current_type in ['SC', 'MC']:
+                            save_question(test.id, current_type, current_question, current_options, current_correct)
+                    
+                    current_question = line[1:].strip()
+                    
+                    if current_type == 'MT':
+                        mt_left_items = []
+                        mt_right_items = []
+                    else:
+                        current_options = []
+                        current_correct = []
+                    
+                    i += 1
+                    continue
+                
+                if current_type in ['SC', 'MC'] and line.startswith('-'):
+                    option_text = line[1:].strip()
+                    
+                    if '+' in option_text:
+                        clean_option = option_text.replace('+', '').strip()
+                        current_correct.append(clean_option)
+                        current_options.append(clean_option)
+                    else:
+                        current_options.append(option_text)
+                    i += 1
+                    continue
+                
+                if current_type == 'MT' and line.startswith('-'):
+                    option_text = line[1:].strip()
+                    
+                    if len(mt_left_items) < 4:
+                        mt_left_items.append(option_text)
+                    else:
+                        mt_right_items.append(option_text)
+                        if len(mt_right_items) <= 4:
+                            index = len(mt_right_items) - 1
+                            correct_answer = chr(65 + index)
+                            current_correct.append(correct_answer)
+                    i += 1
+                    continue
+                
+                i += 1
+            
+            if current_question and current_type:
+                if current_type == 'MT' and mt_left_items and mt_right_items:
+                    all_options = mt_left_items + mt_right_items
+                    save_question(test.id, current_type, current_question, all_options, current_correct)
+                elif current_type in ['SC', 'MC']:
+                    save_question(test.id, current_type, current_question, current_options, current_correct)
+            
+            db.session.commit()
+            flash(f'Тест "{title}" бомуваффақият эҷод шуд!', 'success')
+        else:
+            flash('Лутфан файли .txt интихоб кунед', 'danger')
+        
+        return redirect(url_for('test_list'))
+    
+    return render_template('admin/create_test.html')
+
+@app.route('/admin/tests')
+def test_list():
+    if not session.get('admin'):
+        return redirect(url_for('admin_login'))
+    
+    tests = Test.query.all()
+    for test in tests:
+        test.sc_count = Question.query.filter_by(test_id=test.id, question_type='SC').count()
+        test.mc_count = Question.query.filter_by(test_id=test.id, question_type='MC').count()
+        test.mt_count = Question.query.filter_by(test_id=test.id, question_type='MT').count()
+    
+    return render_template('admin/test_list.html', tests=tests)
+
+@app.route('/admin/view_test/<int:test_id>')
+def view_test(test_id):
+    if not session.get('admin'):
+        return redirect(url_for('admin_login'))
+    
+    test = Test.query.get_or_404(test_id)
+    questions = Question.query.filter_by(test_id=test_id).all()
+    
+    for q in questions:
+        q.options_list = json.loads(q.options) if q.options else []
+        q.correct_list = json.loads(q.correct_answers) if q.correct_answers else []
+    
+    return render_template('admin/view_test.html', test=test, questions=questions)
+
+@app.route('/admin/toggle_test/<int:test_id>')
+def toggle_test(test_id):
+    if not session.get('admin'):
+        return redirect(url_for('admin_login'))
+    
+    test = Test.query.get_or_404(test_id)
+    test.is_active = not test.is_active
+    db.session.commit()
+    
+    return redirect(url_for('test_list'))
+
+@app.route('/admin/delete_test/<int:test_id>')
+def delete_test(test_id):
+    if not session.get('admin'):
+        return redirect(url_for('admin_login'))
+    
+    test = Test.query.get_or_404(test_id)
+    
+    attempts = TestAttempt.query.filter_by(test_id=test_id).all()
+    for attempt in attempts:
+        db.session.delete(attempt)
+    
+    questions = Question.query.filter_by(test_id=test_id).all()
+    for question in questions:
+        db.session.delete(question)
+    
+    high_scores = HighScore.query.filter_by(test_id=test_id).all()
+    for hs in high_scores:
+        db.session.delete(hs)
+    
+    group_tests = GroupTest.query.filter_by(test_id=test_id).all()
+    for gt in group_tests:
+        db.session.delete(gt)
+    
+    db.session.delete(test)
+    db.session.commit()
+    
+    flash('Тест нест карда шуд!', 'success')
+    return redirect(url_for('test_list'))
+
+@app.route('/admin/logout')
+def admin_logout():
+    session.pop('admin', None)
+    return redirect(url_for('admin_login'))
+
+@app.cli.command('init-db')
+def init_db():
+    db.create_all()
+    print("Базаи маълумот бомуваффақият сохта шуд!")
+
+if __name__ == '__main__':
+    app.run(debug=True)
+7. init_db.py
+python
+from app import app
+from models import db, Group, Student, StudentStats, Test
+
+print("Сохтани базаи маълумот...")
+with app.app_context():
+    db.drop_all()
+    db.create_all()
+    print("Ҷадвалҳо сохта шуданд!")
+    
+    groups = ['Гурӯҳи 1', 'Гурӯҳи 2', 'Гурӯҳи 3']
+    for group_name in groups:
+        group = Group(name=group_name)
+        db.session.add(group)
+    
+    students_data = [
+        {'first_name': 'Алӣ', 'last_name': 'Алиев', 'father_name': 'Аҳмад', 'group_name': 'Гурӯҳи 1'},
+        {'first_name': 'Фотима', 'last_name': 'Раҳимова', 'father_name': 'Қурбон', 'group_name': 'Гурӯҳи 1'},
+        {'first_name': 'Ҳасан', 'last_name': 'Ҳасанов', 'father_name': 'Акбар', 'group_name': 'Гурӯҳи 2'},
+        {'first_name': 'Моҳира', 'last_name': 'Каримова', 'father_name': 'Раҷаб', 'group_name': 'Гурӯҳи 2'},
+        {'first_name': 'Рӯстам', 'last_name': 'Мирзоев', 'father_name': 'Давлат', 'group_name': 'Гурӯҳи 3'},
+    ]
+    
+    for data in students_data:
+        student = Student(
+            first_name=data['first_name'],
+            last_name=data['last_name'],
+            father_name=data['father_name'],
+            group_name=data['group_name'],
+            is_active=True
+        )
+        student.generate_code()
+        db.session.add(student)
+    
+    stats = StudentStats(total_students_ever=len(students_data))
+    db.session.add(stats)
+    
+    test1 = Test(
+        title="Тести №1 - Асосҳои информатика",
+        description="Тест аз асосҳои информатика",
+        time_limit=50,
+        is_active=True
+    )
+    db.session.add(test1)
+    
+    test2 = Test(
+        title="Тести №2 - Барномасозӣ",
+        description="Тест аз забони барномасозӣ",
+        time_limit=50,
+        is_active=True
+    )
+    db.session.add(test2)
+    
+    db.session.commit()
+    
+    print("\nМаълумоти тестӣ илова шуд!")
+    print("\nКодҳои дастрас барои донишҷӯён:")
+    for s in Student.query.all():
+        print(f"  {s.first_name} {s.last_name}: {s.code}")
+    
+    print("\nЛогин барои админ:")
+    print("  Логин: admin")
+    print("  Парол: admin123")
+8. reset_db.py
+python
+from app import app
+from models import db, Group, Student, StudentStats, Test
+
+print("Аз нав сохтани базаи маълумот...")
+with app.app_context():
+    db.drop_all()
+    print("✅ Ҷадвалҳои кӯҳна тоза карда шуданд")
+    
+    db.create_all()
+    print("✅ Ҷадвалҳои нав сохта шуданд")
+    
+    groups = ['Гурӯҳи 1', 'Гурӯҳи 2', 'Гурӯҳи 3']
+    for group_name in groups:
+        group = Group(name=group_name)
+        db.session.add(group)
+        print(f"   Гурӯҳ илова шуд: {group_name}")
+    
+    students_data = [
+        {'first_name': 'Алӣ', 'last_name': 'Алиев', 'father_name': 'Аҳмад', 'group_name': 'Гурӯҳи 1'},
+        {'first_name': 'Фотима', 'last_name': 'Раҳимова', 'father_name': 'Қурбон', 'group_name': 'Гурӯҳи 1'},
+        {'first_name': 'Ҳасан', 'last_name': 'Ҳасанов', 'father_name': 'Акбар', 'group_name': 'Гурӯҳи 2'},
+        {'first_name': 'Моҳира', 'last_name': 'Каримова', 'father_name': 'Раҷаб', 'group_name': 'Гурӯҳи 2'},
+        {'first_name': 'Рӯстам', 'last_name': 'Мирзоев', 'father_name': 'Давлат', 'group_name': 'Гурӯҳи 3'},
+    ]
+    
+    for data in students_data:
+        student = Student(
+            first_name=data['first_name'],
+            last_name=data['last_name'],
+            father_name=data['father_name'],
+            group_name=data['group_name'],
+            is_active=True
+        )
+        student.generate_code()
+        db.session.add(student)
+        print(f"   Донишҷӯ илова шуд: {data['first_name']} {data['last_name']} - Код: {student.code}")
+    
+    stats = StudentStats(total_students_ever=len(students_data))
+    db.session.add(stats)
+    print(f"   Омор илова шуд: {stats.total_students_ever} донишҷӯ")
+    
+    test1 = Test(
+        title="Тести №1 - Асосҳои информатика",
+        description="Тест аз асосҳои информатика",
+        time_limit=50,
+        is_active=True
+    )
+    db.session.add(test1)
+    print(f"   Тест илова шуд: {test1.title}")
+    
+    test2 = Test(
+        title="Тести №2 - Барномасозӣ",
+        description="Тест аз забони барномасозӣ",
+        time_limit=50,
+        is_active=True
+    )
+    db.session.add(test2)
+    print(f"   Тест илова шуд: {test2.title}")
+    
+    db.session.commit()
+    
+    print("\n" + "="*50)
+    print("✅ Базаи маълумот бомуваффақият аз нав сохта шуд!")
+    print("="*50)
+    print(f"Гурӯҳҳо: {Group.query.count()}")
+    print(f"Донишҷӯён: {Student.query.count()}")
+    print(f"Тестҳо: {Test.query.count()}")
+    print("="*50)
+9. update_db.py
+python
+from app import app
+from models import db, GroupTest
+
+print("Навсозии базаи маълумот...")
+with app.app_context():
+    from sqlalchemy import inspect
+    inspector = inspect(db.engine)
+    
+    if 'group_test' not in inspector.get_table_names():
+        db.create_all()
+        print("✅ Ҷадвали group_test бомуваффақият сохта шуд!")
+    else:
+        print("✅ Ҷадвали group_test аллакай вуҷуд дорад")
+    
+    tables = inspector.get_table_names()
+    print(f"\n📋 Ҷадвалҳои мавҷуда ({len(tables)}):")
+    for table in tables:
+        print(f"   - {table}")
+    
+    print("\n✅ Навсозӣ ба анҷом расид!")
+10. Иҷро кардан
+bash
+# Насб кардани зависитиҳо
+pip install -r requirements.txt
+
+# Аз нав сохтани база
+python reset_db.py
+
+# Иҷрои барнома
+python app.py

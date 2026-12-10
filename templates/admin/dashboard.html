@@ -1,0 +1,509 @@
+{% extends "admin/admin_base.html" %}
+
+{% block title %}Асосӣ{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <!-- Статистикаи асосӣ -->
+    <div class="dashboard-stats">
+        <div class="stat-card">
+            <div class="stat-icon">👥</div>
+            <div class="stat-content">
+                <h3>Донишҷӯён</h3>
+                <div class="stat-number">{{ total_students }}</div>
+                <p>шумораи умумӣ</p>
+                <div class="stat-trend positive">
+                    <span>+{{ new_students_today }} имрӯз</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon">📝</div>
+            <div class="stat-content">
+                <h3>Тестҳо</h3>
+                <div class="stat-number">{{ total_tests }}</div>
+                <p>шумораи умумӣ</p>
+                <div class="stat-tags">
+                    <span class="tag tag-success">{{ active_tests }} фаъол</span>
+                    <span class="tag tag-danger">{{ inactive_tests }} ғайрифаол</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon">⚡</div>
+            <div class="stat-content">
+                <h3>Фаъол</h3>
+                <div class="stat-number">{{ active_attempts }}</div>
+                <p>тест супорида истодаанд</p>
+                <div class="stat-progress">
+                    <div class="progress-bar" style="width: {{ (active_attempts / total_students * 100) if total_students > 0 else 0 }}%"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon">🏆</div>
+            <div class="stat-content">
+                <h3>Натиҷаи олӣ</h3>
+                <div class="stat-number">{{ high_scores_count }}</div>
+                <p>аз 95+ балл</p>
+                <div class="stat-percent">
+                    {{ (high_scores_count / total_attempts * 100) if total_attempts > 0 else 0|round(1) }}% аз ҳамаи тестҳо
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Вақт ва маълумот -->
+    <div class="time-widget">
+        <div class="time-widget-header">
+            <span class="time-icon">⏰</span>
+            <h3>Вақти Тоҷикистон</h3>
+        </div>
+        <div class="time-display">
+            <div class="digital-clock" id="digitalClock">00:00:00</div>
+            <div class="date-display" id="currentDate">00.00.0000</div>
+        </div>
+    </div>
+
+    <!-- Графикҳо -->
+    <div class="dashboard-grid">
+        <div class="dashboard-card">
+            <div class="card-header">
+                <h3>Афзоиши донишҷӯён</h3>
+                <div class="card-actions">
+                    <span class="badge">+{{ new_students_today }} имрӯз</span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="studentsChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="dashboard-card">
+            <div class="card-header">
+                <h3>Фаъолияти тестҳо</h3>
+            </div>
+            <div class="card-body">
+                <div class="activity-list">
+                    <div class="activity-item">
+                        <div class="activity-info">
+                            <span class="activity-label">Имрӯз супоридаанд</span>
+                            <span class="activity-value">{{ completed_today }}</span>
+                        </div>
+                        <div class="activity-bar">
+                            <div class="bar-fill" style="width: {{ (completed_today / 50 * 100) if completed_today <= 50 else 100 }}%"></div>
+                        </div>
+                    </div>
+                    <div class="activity-item">
+                        <div class="activity-info">
+                            <span class="activity-label">Дар ҳоли супоридан</span>
+                            <span class="activity-value">{{ active_attempts }}</span>
+                        </div>
+                        <div class="activity-bar">
+                            <div class="bar-fill" style="width: {{ (active_attempts / 20 * 100) if active_attempts <= 20 else 100 }}%"></div>
+                        </div>
+                    </div>
+                    <div class="activity-item">
+                        <div class="activity-info">
+                            <span class="activity-label">Ҳамагӣ супоридаанд</span>
+                            <span class="activity-value">{{ total_attempts }}</span>
+                        </div>
+                        <div class="activity-bar">
+                            <div class="bar-fill" style="width: {{ (total_attempts / 200 * 100) if total_attempts <= 200 else 100 }}%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Натиҷаи олӣ -->
+    <div class="high-scores-section">
+        <div class="section-header">
+            <h2>🏆 Натиҷаи олӣ (95% ё бештар)</h2>
+        </div>
+        
+        {% if high_scores %}
+        <div class="high-scores-table">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Ном</th>
+                        <th>Насаб</th>
+                        <th>Гурӯҳ</th>
+                        <th>Номи тест</th>
+                        <th>Натиҷа</th>
+                        <th>Сана</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for score in high_scores %}
+                    <tr>
+                        <td>{{ score.student.first_name }}</td>
+                        <td>{{ score.student.last_name }}</td>
+                        <td>{{ score.student.group_name }}</td>
+                        <td>{{ score.test.title }}</td>
+                        <td class="score-highlight">{{ score.score }}/{{ score.max_score }}</td>
+                        <td>{{ score.achieved_at.strftime('%d.%m.%Y %H:%M') }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-icon">🏆</div>
+            <h3>Ҳанӯз натиҷаи олӣ вуҷуд надорад</h3>
+            <p>Вақте ки донишҷӯён 95+ балл гиранд, дар ин ҷо намоиш дода мешаванд.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Footer -->
+    <div class="footer-time">
+        <div class="time-container">
+            <div class="time-info">
+                <span class="time-label">🚀 Барнома ба кор даромад:</span>
+                <span class="time-value">{{ app_start_time }}</span>
+            </div>
+            <div class="time-info">
+                <span class="time-label">⏱️ Давомнокӣ:</span>
+                <span class="time-value" id="uptime">00:00:00</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.dashboard-container {
+    padding: 20px;
+}
+
+.dashboard-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 25px;
+    margin-bottom: 30px;
+}
+
+.stat-card {
+    background: white;
+    border-radius: 15px;
+    padding: 25px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+    transition: transform 0.3s;
+}
+
+.stat-card:hover {
+    transform: translateY(-5px);
+}
+
+.stat-icon {
+    font-size: 48px;
+    width: 70px;
+    height: 70px;
+    background: linear-gradient(135deg, #3498db, #2ecc71);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+}
+
+.stat-number {
+    font-size: 36px;
+    font-weight: bold;
+    color: #2c3e50;
+}
+
+.stat-trend {
+    font-size: 12px;
+    color: #2ecc71;
+    margin-top: 5px;
+}
+
+.stat-tags {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.tag {
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+.tag-success {
+    background: #2ecc71;
+    color: white;
+}
+
+.tag-danger {
+    background: #e74c3c;
+    color: white;
+}
+
+.stat-progress {
+    margin-top: 10px;
+    height: 5px;
+    background: #ecf0f1;
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.progress-bar {
+    height: 100%;
+    background: #3498db;
+    border-radius: 3px;
+}
+
+.time-widget {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    border-radius: 15px;
+    padding: 25px;
+    margin-bottom: 30px;
+    color: white;
+    text-align: center;
+}
+
+.digital-clock {
+    font-size: 48px;
+    font-weight: bold;
+    font-family: monospace;
+}
+
+.date-display {
+    font-size: 18px;
+    margin-top: 5px;
+    opacity: 0.9;
+}
+
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 25px;
+    margin-bottom: 30px;
+}
+
+.dashboard-card {
+    background: white;
+    border-radius: 15px;
+    overflow: hidden;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+}
+
+.card-header {
+    padding: 20px;
+    border-bottom: 1px solid #ecf0f1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.card-header h3 {
+    margin: 0;
+    color: #2c3e50;
+}
+
+.card-body {
+    padding: 20px;
+}
+
+.chart-container {
+    height: 250px;
+}
+
+.activity-list {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.activity-info {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+.activity-bar {
+    height: 8px;
+    background: #ecf0f1;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.bar-fill {
+    height: 100%;
+    background: #3498db;
+    border-radius: 4px;
+}
+
+.high-scores-section {
+    background: white;
+    border-radius: 15px;
+    padding: 25px;
+    margin-bottom: 30px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+}
+
+.section-header {
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #e67e22;
+}
+
+.section-header h2 {
+    margin: 0;
+    color: #2c3e50;
+    font-size: 20px;
+}
+
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.data-table th {
+    text-align: left;
+    padding: 12px;
+    background: #f8f9fa;
+    color: #2c3e50;
+}
+
+.data-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid #ecf0f1;
+}
+
+.score-highlight {
+    color: #2ecc71;
+    font-weight: bold;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 40px;
+    color: #95a5a6;
+}
+
+.empty-icon {
+    font-size: 48px;
+    margin-bottom: 15px;
+}
+
+.footer-time {
+    background: #2c3e50;
+    border-radius: 15px;
+    padding: 20px;
+    color: white;
+}
+
+.time-container {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.time-info {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.time-value {
+    font-family: monospace;
+    font-weight: bold;
+    color: #2ecc71;
+}
+
+@media (max-width: 992px) {
+    .dashboard-stats {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .dashboard-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .dashboard-stats {
+        grid-template-columns: 1fr;
+    }
+    .time-container {
+        flex-direction: column;
+        align-items: center;
+    }
+}
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Вақти Тоҷикистон
+    function updateTime() {
+        const now = new Date();
+        const tajikistanTime = new Date(now.getTime() + (5 * 60 * 60 * 1000));
+        
+        const hours = tajikistanTime.getUTCHours().toString().padStart(2, '0');
+        const minutes = tajikistanTime.getUTCMinutes().toString().padStart(2, '0');
+        const seconds = tajikistanTime.getUTCSeconds().toString().padStart(2, '0');
+        const day = tajikistanTime.getUTCDate().toString().padStart(2, '0');
+        const month = (tajikistanTime.getUTCMonth() + 1).toString().padStart(2, '0');
+        const year = tajikistanTime.getUTCFullYear();
+        
+        document.getElementById('digitalClock').textContent = `${hours}:${minutes}:${seconds}`;
+        document.getElementById('currentDate').textContent = `${day}.${month}.${year}`;
+        
+        // Давомнокӣ
+        const startTimeStr = document.getElementById('startTime')?.textContent;
+        if (startTimeStr) {
+            const [datePart, timePart] = startTimeStr.split(' ');
+            const [day, month, year] = datePart.split('.');
+            const [hour, minute, second] = timePart.split(':');
+            const startDate = new Date(Date.UTC(year, month-1, day, hour-5, minute, second));
+            const diff = Math.floor((tajikistanTime - startDate) / 1000);
+            const h = Math.floor(diff / 3600);
+            const m = Math.floor((diff % 3600) / 60);
+            const s = diff % 60;
+            document.getElementById('uptime').textContent = `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+        }
+    }
+    
+    updateTime();
+    setInterval(updateTime, 1000);
+
+    // График
+    const ctx = document.getElementById('studentsChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'],
+            datasets: [{
+                label: 'Афзоиши донишҷӯён',
+                data: {{ student_growth|tojson }},
+                borderColor: '#3498db',
+                backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                tension: 0.4,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } }
+        }
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="tg">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Иҷрои тест - {{ test.title }}</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:linear-gradient(135deg,#667eea,#764ba2);height:100vh;height:100dvh;overflow:hidden}
+        .test-header{background:#3498db;color:white;height:64px;padding:7px 18px;position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;z-index:1000;box-shadow:0 2px 10px rgba(0,0,0,0.2)}
+        .test-header h2{font-size:clamp(15px,2vw,20px)}
+        .test-timer{background:#e67e22;padding:6px 18px;border-radius:50px;font-size:clamp(19px,3vw,25px);font-weight:bold}
+        .test-progress{background:#2ecc71;padding:7px 16px;border-radius:50px;font-size:16px}
+        .header-submit{background:#e67e22;color:white;padding:10px 20px;border:0;border-radius:50px;font-size:17px;font-weight:700;cursor:pointer;white-space:nowrap}
+        .header-submit:hover{background:#d96b12}
+        .questions-container{position:fixed;top:64px;left:5vw;bottom:0;width:90vw;height:auto;margin:0;padding:12px 0;max-width:none;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
+        .question-card{height:min(85vh,calc(100dvh - 90px));flex:0 0 auto;background:white;border-radius:16px;padding:22px 26px;margin:0;max-height:calc(100dvh - 90px);overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,0.1);border-left:6px solid #3498db}
+        .question-card.hidden{display:none}
+        .question-header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;padding-bottom:9px;border-bottom:2px solid #ecf0f1}
+        .question-header h3{font-size:24px}
+        .question-type{background:#e67e22;color:white;padding:5px 12px;border-radius:50px;font-size:11px;white-space:nowrap}
+        .question-text{font-size:23px;line-height:1.35;margin-bottom:12px;padding:14px 18px;background:#f8f9fa;border-radius:10px}
+        .options{display:flex;flex-direction:column;gap:7px;margin-bottom:12px}
+        .option{display:flex;align-items:center;padding:10px 14px;background:#f8f9fa;border:2px solid #e0e0e0;border-radius:10px;cursor:pointer;transition:all 0.3s;font-size:19px;line-height:1.3}
+        .option:hover{background:#e3f2fd;border-color:#3498db;transform:translateX(5px)}
+        .option input{flex:0 0 auto;margin-right:12px;width:17px;height:17px}
+        .hint{color:#e67e22;font-size:13px;margin-top:10px}
+        .matching-container{background:#f8f9fa;border-radius:15px;padding:25px;margin-bottom:25px}
+        .matching-columns{display:grid;grid-template-columns:1fr 1fr;gap:25px}
+        .left-column,.right-column{background:white;padding:20px;border-radius:12px}
+        .left-column h4,.right-column h4{color:#3498db;margin-bottom:15px}
+        .matching-item{display:flex;align-items:center;margin-bottom:12px;padding:8px;background:#f8f9fa;border-radius:8px}
+        .item-number{font-weight:bold;color:#e67e22;min-width:40px}
+        .matching-city{display:flex;align-items:center;gap:15px;width:100%}
+        .city-name{flex:1}
+        .matching-select{padding:8px 12px;border:2px solid #e0e0e0;border-radius:8px;width:180px}
+        .question-navigation{display:flex;justify-content:space-between;gap:10px;margin-top:12px;padding-top:10px;border-top:2px solid #ecf0f1}
+        .btn{padding:9px 21px;border:none;border-radius:50px;font-size:16px;font-weight:600;cursor:pointer;transition:all 0.3s}
+        .btn-primary{background:#3498db;color:white}
+        .btn-primary:hover{background:#2980b9;transform:translateY(-2px)}
+        .btn-success{background:#2ecc71;color:white}
+        .btn-success:hover{background:#27ae60;transform:translateY(-2px)}
+        .btn:disabled{background:#bdc3c7;cursor:not-allowed}
+        .submit-btn{background:#e67e22;color:white;font-size:16px;padding:12px 35px;margin-top:20px;display:block;width:fit-content;margin-left:auto}
+        .warning-message{background:#e67e22;color:white;padding:12px;text-align:center;margin-top:80px}
+        @media(max-width:768px){.test-header{height:58px;padding:6px 8px;gap:5px}.test-header h2{max-width:22vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.test-timer{padding:5px 10px;font-size:18px}.test-progress{padding:6px 9px;font-size:13px}.header-submit{padding:7px 10px;font-size:12px}.questions-container{top:58px;left:2vw;bottom:0;width:96vw;height:auto;margin:0;padding:8px}.question-card{height:min(82vh,calc(100dvh - 90px));max-height:calc(100dvh - 90px);padding:16px 14px}.question-header h3{font-size:18px}.question-text{font-size:20px;padding:10px 12px;margin-bottom:9px}.option{font-size:17px;padding:8px 10px}.matching-columns{grid-template-columns:1fr 1fr;gap:8px}.left-column,.right-column{padding:10px}.matching-select{width:125px;padding:6px}.question-navigation{gap:8px}.btn{padding:8px 12px;font-size:14px}}
+        @media(max-height:700px){.question-card{padding-top:12px;padding-bottom:12px}.question-header{margin-bottom:7px;padding-bottom:6px}.question-text{margin-bottom:8px}.options{gap:5px;margin-bottom:8px}.question-navigation{margin-top:8px;padding-top:7px}}
+    </style>
+</head>
+<body>
+    {% set total_questions = questions|length %}
+    <div class="test-header">
+        <div><h2>{{ test.title }}</h2></div>
+        <div class="test-timer" id="timer" data-time-left="{{ time_left }}">{{ (time_left // 60) }}:{{ '%02d' % (time_left % 60) }}</div>
+        <button type="submit" form="testForm" class="header-submit" onclick="return confirmTestSubmit()">✅ Тестро анҷом додан</button>
+        <div class="test-progress"><span id="progress">0/{{ total_questions }}</span></div>
+    </div>
+    
+    {% if time_left <= 300 and time_left > 0 %}<div class="warning-message">⚠️ Камтар аз 5 дақиқа вақт мондааст!</div>{% endif %}
+    
+    <form id="testForm" action="{{ url_for('submit_test', attempt_id=attempt.id) }}" method="POST">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <div class="questions-container">
+            {% for q in questions %}
+            <div class="question-card {% if loop.index > 1 %}hidden{% endif %}" data-question-id="{{ q.id }}" data-type="{{ q.question_type }}" data-index="{{ loop.index }}">
+                <div class="question-header">
+                    <h3>Саволи {{ loop.index }} аз {{ total_questions }}</h3>
+                    <span class="question-type">{% if q.question_type=='SC' %}Якҷавоба (2 балл){% elif q.question_type=='MC' %}Бисёрҷавоба (5 балл){% else %}Мувофиқоварӣ (то 9 балл){% endif %}</span>
+                </div>
+                <div class="question-text">{{ q.question_text }}</div>
+                
+                {% if q.question_type == 'SC' %}
+                <div class="options">
+                    {% for opt in q.options_list %}
+                    <label class="option"><input type="radio" name="q_{{ q.id }}" value="{{ opt }}" onchange="updateProgress()"><span>{{ opt }}</span></label>
+                    {% endfor %}
+                </div>
+                {% elif q.question_type == 'MC' %}
+                <div class="options">
+                    {% for opt in q.options_list %}
+                    <label class="option"><input type="checkbox" name="q_{{ q.id }}" value="{{ opt }}" onchange="updateProgress()"><span>{{ opt }}</span></label>
+                    {% endfor %}
+                </div>
+                <p class="hint">* Якчанд ҷавоб интихоб кардан мумкин</p>
+                {% else %}
+                <div class="matching-container" data-question-id="{{ q.id }}">
+                    <div class="matching-columns">
+                        <div class="left-column">
+                            <h4>Вилоятҳо:</h4>
+                            {% for i in range(4) %}
+                            <div class="matching-item"><span class="item-number">{{ ['A','B','C','D'][i] }}.</span><span>{{ q.mt_left[i] }}</span></div>
+                            {% endfor %}
+                        </div>
+                        <div class="right-column">
+                            <h4>Шаҳрҳо:</h4>
+                            {% for i in range(4) %}
+                            <div class="matching-item">
+                                <span class="item-number">{{ i+1 }}.</span>
+                                <div class="matching-city">
+                                    <span class="city-name">{{ q.mt_right[i] }}</span>
+                                    <select name="q_{{ q.id }}_{{ i+1 }}" class="matching-select" onchange="updateProgress()">
+                                        <option value="">Интихоб кунед...</option>
+                                        {% for j in range(4) %}<option value="{{ ['A','B','C','D'][j] }}">Вилояти {{ ['A','B','C','D'][j] }}</option>{% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                
+                <div class="question-navigation">
+                    {% if loop.index > 1 %}<button type="button" class="btn btn-primary" onclick="showQuestion({{ loop.index - 1 }})">← Саволи қаблӣ</button>{% else %}<button class="btn btn-primary" disabled>← Саволи қаблӣ</button>{% endif %}
+                    {% if loop.index < total_questions %}<button type="button" class="btn btn-primary" onclick="showQuestion({{ loop.index + 1 }})">Саволи навбатӣ →</button>{% else %}<button class="btn btn-primary" disabled>Саволи навбатӣ →</button>{% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </form>
+
+<script>
+// Функсия барои нишон додани саволҳо якто-якто
+function showQuestion(index) {
+    document.querySelectorAll('.question-card').forEach((q, i) => {
+        q.classList.toggle('hidden', q.dataset.index != index);
+    });
+    updateProgress();
+}
+
+// Функсия барои навсозии прогресс
+function updateProgress() {
+    let answered = 0;
+    const questions = document.querySelectorAll('.question-card');
+    const total = questions.length;
+    
+    questions.forEach(q => {
+        const id = q.dataset.questionId;
+        const type = q.dataset.type;
+        
+        if (type === 'SC') {
+            const radios = q.querySelectorAll(`input[name="q_${id}"]`);
+            if (Array.from(radios).some(r => r.checked)) answered++;
+        } 
+        else if (type === 'MC') {
+            const checkboxes = q.querySelectorAll(`input[name="q_${id}"]`);
+            if (Array.from(checkboxes).some(c => c.checked)) answered++;
+        } 
+        else if (type === 'MT') {
+            const selects = q.querySelectorAll(`select[name^="q_${id}_"]`);
+            if (selects.length && Array.from(selects).every(s => s.value !== '')) answered++;
+        }
+    });
+    
+    document.getElementById('progress').innerText = `${answered}/${total}`;
+}
+
+// Функсия барои ҳисоб кардани холҳои MT
+function calculateMTScores() {
+    // Холҳо дар сервер ҳисоб мешаванд; ба форма холҳои бо браузер ҳисобшуда илова намекунем.
+}
+
+// Тасдиқи анҷоми тест
+function confirmTestSubmit() {
+    // Ҳисоб кардани холҳои MT
+    calculateMTScores();
+    
+    // Ҳисоб кардани шумораи саволҳои ҷавобдодашуда
+    const questions = document.querySelectorAll('.question-card');
+    let answered = 0;
+    
+    questions.forEach(q => {
+        const id = q.dataset.questionId;
+        const type = q.dataset.type;
+        
+        if (type === 'SC') {
+            const radios = q.querySelectorAll(`input[name="q_${id}"]`);
+            if (Array.from(radios).some(r => r.checked)) answered++;
+        } 
+        else if (type === 'MC') {
+            const checkboxes = q.querySelectorAll(`input[name="q_${id}"]`);
+            if (Array.from(checkboxes).some(c => c.checked)) answered++;
+        } 
+        else if (type === 'MT') {
+            const selects = q.querySelectorAll(`select[name^="q_${id}_"]`);
+            if (selects.length && Array.from(selects).every(s => s.value !== '')) answered++;
+        }
+    });
+    
+    const total = questions.length;
+    let message = `Шумо ${answered} аз ${total} саволро ҷавоб додаед.\n`;
+    if (answered < total) {
+        message += `${total - answered} савол ҷавоб дода нашудааст.\n`;
+    }
+    message += 'Оё шумо боварӣ доред, ки мехоҳед тестро анҷом диҳед?';
+    
+    return confirm(message);
+}
+
+// Таймер
+let timer = document.getElementById('timer');
+if (timer) {
+    let timeLeft = parseInt(timer.dataset.timeLeft);
+    let timerInterval = setInterval(() => {
+        if (timeLeft <= 0) {
+            clearInterval(timerInterval);
+            document.getElementById('testForm').submit();
+        } else {
+            timeLeft--;
+            let minutes = Math.floor(timeLeft / 60);
+            let seconds = timeLeft % 60;
+            timer.innerText = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+            if (timeLeft < 300) {
+                timer.style.background = '#e74c3c';
+            }
+        }
+    }, 1000);
+}
+
+// Пешгирии refresh
+window.addEventListener('beforeunload', (e) => {
+    const form = document.getElementById('testForm');
+    if (form && !form.hasAttribute('data-submitted')) {
+        e.preventDefault();
+        e.returnValue = 'Ҷавобҳои шумо гум мешаванд!';
+    }
+});
+
+// Боркунии саҳифа
+document.addEventListener('DOMContentLoaded', () => {
+    updateProgress();
+    showQuestion(1);
+});
+</script>
+</body>
+</html>

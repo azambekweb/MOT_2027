@@ -1,0 +1,17 @@
+{% extends "admin/admin_base.html" %}
+{% block title %}{{ test.title }}{% endblock %}
+{% block content %}
+<h2>{{ test.title }}</h2>
+{% if test.description %}<p>{{ test.description }}</p>{% endif %}
+<p>Мӯҳлат: {{ test.time_limit }} дақиқа · Саволҳо: {{ questions|length }}</p>
+<ol>
+  {% for q in questions %}
+  <li>
+    <p>{{ q.question_text }} <small>({{ q.question_type }}, {{ q.points }} хол)</small></p>
+    <ul>{% for option in q.options_list %}<li>{{ option }}</li>{% endfor %}</ul>
+    <small>Калиди ҷавоб: {{ q.correct_list|join(', ') }}</small>
+  </li>
+  {% endfor %}
+</ol>
+<a href="{{ url_for('test_list') }}">Бозгашт</a>
+{% endblock %}

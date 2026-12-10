@@ -1,0 +1,4 @@
+/* Shared base styles; pages keep their component-specific styling inline. */
+html { font-family: "Segoe UI", Tahoma, sans-serif; }
+body { margin: 0; color: #263238; }
+button, input, select, textarea { font: inherit; }

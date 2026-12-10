@@ -1,0 +1,101 @@
+{% extends "admin/admin_base.html" %}
+
+{% block title %}Эҷоди тест{% endblock %}
+
+{% block content %}
+<div class="create-test-container">
+    <h2><i class="fas fa-plus-circle"></i> Эҷоди тести нав</h2>
+    
+    <form action="{{ url_for('create_test') }}" method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+            <label for="title">Номи тест <span aria-hidden="true">*</span></label>
+            <input type="text" id="title" name="title" required placeholder="Масалан: Асосҳои Python">
+        </div>
+        
+        <div class="form-group">
+            <label for="description">Тавсифи тест</label>
+            <textarea id="description" name="description" rows="3" placeholder="Дар бораи тест маълумот диҳед..."></textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="time_limit">Муҳлати тест (дақиқа)</label>
+            <input type="number" id="time_limit" name="time_limit" min="1" max="300" value="50" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="test_file">Файли тест (DOCX) <span aria-hidden="true">*</span></label>
+            <div class="file-input-wrapper">
+                <input type="file" id="test_file" name="test_file" accept=".docx" required aria-describedby="test-file-help test-file-error">
+                <small id="test-file-help">Ҳуҷҷати Word бо саволҳои якҷавоба, бисёрҷавоба ва мувофиқоварӣ.</small>
+                <p id="test-file-error" class="file-error" hidden></p>
+            </div>
+        </div>
+        
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Эҷоди тест</button>
+            <a href="{{ url_for('test_list') }}" class="btn btn-secondary"><i class="fas fa-times"></i> Бекор кардан</a>
+        </div>
+        
+        <div class="test-format-info">
+            <h3>Воридот аз Word</h3>
+            <p>Саволҳои ҷадвалҳои якҷавоба, бисёрҷавоба ва мувофиқоварӣ аз рӯи фарматҳои маъмул ворид мешаванд.</p>
+        </div>
+    </form>
+</div>
+
+<style>
+.create-test-container{max-width:800px;margin:0 auto}
+.create-test-container h2{color:#206b9b;margin-bottom:25px}
+.form-group{margin-bottom:20px}
+.form-group label{display:block;margin-bottom:8px;font-weight:500}
+.form-group input,.form-group textarea{width:100%;padding:12px;border:2px solid #767676;border-radius:10px;font-size:14px}
+.form-group input:focus,.form-group textarea:focus{border-color:#206b9b;outline:3px solid #206b9b;outline-offset:2px}
+.file-input-wrapper{display:flex;flex-direction:column;gap:8px;width:100%}
+.file-input-wrapper input{width:100%;padding:10px;border:2px solid #767676;border-radius:10px;background:white;cursor:pointer}
+.file-input-wrapper input:focus-visible{outline:3px solid #206b9b;outline-offset:2px}
+.file-error{color:#b42318;font-weight:600;margin:0}
+.form-actions{display:flex;gap:15px;margin:25px 0}
+.btn-primary{background:#206b9b;color:white;padding:12px 24px;border:0;border-radius:10px;text-decoration:none}
+.btn-secondary{background:#5f6f72;color:white;padding:12px 24px;border-radius:10px;text-decoration:none}
+.test-format-info{background:#f8f9fa;padding:20px;border-radius:12px;margin-top:25px}
+.test-format-info pre{background:white;padding:15px;border-radius:8px;overflow-x:auto}
+.format-rules{list-style:none;padding:0;margin-top:15px}
+.format-rules li{padding:5px 0}
+@media(max-width:768px){.form-actions{flex-direction:column}}
+</style>
+
+<script>
+const testFile=document.getElementById('test_file');
+document.querySelector('form').addEventListener('submit',function(e){
+    const file=testFile;
+    const error=document.getElementById('test-file-error');
+    if(!file.files.length){
+        e.preventDefault();
+        error.textContent='Файли тестро интихоб кунед!';
+        error.hidden=false;
+        file.setAttribute('aria-invalid','true');
+        file.focus();
+        return;
+    }
+    if(!file.files[0].name.toLowerCase().endsWith('.docx')){
+        e.preventDefault();
+        error.textContent='Файли .docx интихоб кунед!';
+        error.hidden=false;
+        file.setAttribute('aria-invalid','true');
+        file.focus();
+        return;
+    }
+    error.hidden=true;
+    error.textContent='';
+    file.removeAttribute('aria-invalid');
+    if(!confirm('Тестро эҷод кунам?')) e.preventDefault();
+})
+testFile.addEventListener('change',function(){
+    const error=document.getElementById('test-file-error');
+    error.hidden=true;
+    error.textContent='';
+    file.removeAttribute('aria-invalid');
+})
+</script>
+{% endblock %}
