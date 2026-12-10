@@ -4,233 +4,353 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Иҷрои тест - {{ test.title }}</title>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
-        *{margin:0;padding:0;box-sizing:border-box}
-        body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:linear-gradient(135deg,#667eea,#764ba2);height:100vh;height:100dvh;overflow:hidden}
-        .test-header{background:#3498db;color:white;height:64px;padding:7px 18px;position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;z-index:1000;box-shadow:0 2px 10px rgba(0,0,0,0.2)}
-        .test-header h2{font-size:clamp(15px,2vw,20px)}
-        .test-timer{background:#e67e22;padding:6px 18px;border-radius:50px;font-size:clamp(19px,3vw,25px);font-weight:bold}
-        .test-progress{background:#2ecc71;padding:7px 16px;border-radius:50px;font-size:16px}
-        .header-submit{background:#e67e22;color:white;padding:10px 20px;border:0;border-radius:50px;font-size:17px;font-weight:700;cursor:pointer;white-space:nowrap}
-        .header-submit:hover{background:#d96b12}
-        .questions-container{position:fixed;top:64px;left:5vw;bottom:0;width:90vw;height:auto;margin:0;padding:12px 0;max-width:none;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
-        .question-card{height:min(85vh,calc(100dvh - 90px));flex:0 0 auto;background:white;border-radius:16px;padding:22px 26px;margin:0;max-height:calc(100dvh - 90px);overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,0.1);border-left:6px solid #3498db}
-        .question-card.hidden{display:none}
-        .question-header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;padding-bottom:9px;border-bottom:2px solid #ecf0f1}
-        .question-header h3{font-size:24px}
-        .question-type{background:#e67e22;color:white;padding:5px 12px;border-radius:50px;font-size:11px;white-space:nowrap}
-        .question-text{font-size:23px;line-height:1.35;margin-bottom:12px;padding:14px 18px;background:#f8f9fa;border-radius:10px}
-        .options{display:flex;flex-direction:column;gap:7px;margin-bottom:12px}
-        .option{display:flex;align-items:center;padding:10px 14px;background:#f8f9fa;border:2px solid #e0e0e0;border-radius:10px;cursor:pointer;transition:all 0.3s;font-size:19px;line-height:1.3}
-        .option:hover{background:#e3f2fd;border-color:#3498db;transform:translateX(5px)}
-        .option input{flex:0 0 auto;margin-right:12px;width:17px;height:17px}
-        .hint{color:#e67e22;font-size:13px;margin-top:10px}
-        .matching-container{background:#f8f9fa;border-radius:15px;padding:25px;margin-bottom:25px}
-        .matching-columns{display:grid;grid-template-columns:1fr 1fr;gap:25px}
-        .left-column,.right-column{background:white;padding:20px;border-radius:12px}
-        .left-column h4,.right-column h4{color:#3498db;margin-bottom:15px}
-        .matching-item{display:flex;align-items:center;margin-bottom:12px;padding:8px;background:#f8f9fa;border-radius:8px}
-        .item-number{font-weight:bold;color:#e67e22;min-width:40px}
-        .matching-city{display:flex;align-items:center;gap:15px;width:100%}
-        .city-name{flex:1}
-        .matching-select{padding:8px 12px;border:2px solid #e0e0e0;border-radius:8px;width:180px}
-        .question-navigation{display:flex;justify-content:space-between;gap:10px;margin-top:12px;padding-top:10px;border-top:2px solid #ecf0f1}
-        .btn{padding:9px 21px;border:none;border-radius:50px;font-size:16px;font-weight:600;cursor:pointer;transition:all 0.3s}
-        .btn-primary{background:#3498db;color:white}
-        .btn-primary:hover{background:#2980b9;transform:translateY(-2px)}
-        .btn-success{background:#2ecc71;color:white}
-        .btn-success:hover{background:#27ae60;transform:translateY(-2px)}
-        .btn:disabled{background:#bdc3c7;cursor:not-allowed}
-        .submit-btn{background:#e67e22;color:white;font-size:16px;padding:12px 35px;margin-top:20px;display:block;width:fit-content;margin-left:auto}
-        .warning-message{background:#e67e22;color:white;padding:12px;text-align:center;margin-top:80px}
-        @media(max-width:768px){.test-header{height:58px;padding:6px 8px;gap:5px}.test-header h2{max-width:22vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.test-timer{padding:5px 10px;font-size:18px}.test-progress{padding:6px 9px;font-size:13px}.header-submit{padding:7px 10px;font-size:12px}.questions-container{top:58px;left:2vw;bottom:0;width:96vw;height:auto;margin:0;padding:8px}.question-card{height:min(82vh,calc(100dvh - 90px));max-height:calc(100dvh - 90px);padding:16px 14px}.question-header h3{font-size:18px}.question-text{font-size:20px;padding:10px 12px;margin-bottom:9px}.option{font-size:17px;padding:8px 10px}.matching-columns{grid-template-columns:1fr 1fr;gap:8px}.left-column,.right-column{padding:10px}.matching-select{width:125px;padding:6px}.question-navigation{gap:8px}.btn{padding:8px 12px;font-size:14px}}
-        @media(max-height:700px){.question-card{padding-top:12px;padding-bottom:12px}.question-header{margin-bottom:7px;padding-bottom:6px}.question-text{margin-bottom:8px}.options{gap:5px;margin-bottom:8px}.question-navigation{margin-top:8px;padding-top:7px}}
+        *{box-sizing:border-box}
+        :root{--blue:#1769aa;--blue-dark:#12558b;--orange:#b45309;--orange-dark:#92400e;--green:#146c43;--border:#767676;--text:#1f2933}
+        body{margin:0;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;color:var(--text);background:linear-gradient(135deg,#667eea,#764ba2);height:100vh;height:100dvh;overflow:hidden}
+        .skip-link{position:absolute;left:-9999px;top:8px;background:white;color:#111;padding:10px 14px;border-radius:6px;z-index:3000}.skip-link:focus{left:8px}
+        .test-header{position:fixed;inset:0 0 auto 0;height:64px;padding:7px 18px;background:#1769aa;color:white;display:grid;grid-template-columns:minmax(160px,1fr) auto auto auto;align-items:center;gap:14px;z-index:1000;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+        .test-header h1{margin:0;font-size:clamp(15px,2vw,20px)}.test-timer{background:#92400e;padding:7px 18px;border-radius:50px;font-size:clamp(19px,3vw,25px);font-weight:700;min-width:90px;text-align:center}
+        .test-progress{background:#146c43;padding:8px 16px;border-radius:50px;font-size:16px}.header-submit{background:#92400e;color:white;border:2px solid #fff;padding:10px 18px;border-radius:50px;font-size:16px;font-weight:700;cursor:pointer}.header-submit:hover{background:#713f12}
+        .save-status{position:fixed;right:18px;top:72px;z-index:1100;background:white;border:2px solid var(--border);border-radius:50px;padding:7px 12px;font-weight:700;font-size:13px}.save-status.online{color:#146c43}.save-status.offline{color:#92400e}
+        .questions-layout{position:fixed;inset:64px 0 0 0;padding:12px 5vw;display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px}
+        .question-nav{background:white;border-radius:14px;padding:10px 8px;overflow:auto;align-self:stretch}.question-nav h2{font-size:13px;text-align:center;margin:4px 0 8px}.question-list{display:flex;flex-direction:column;gap:6px}
+        .question-number{width:44px;height:44px;margin:auto;border:2px solid #767676;border-radius:50%;background:white;color:#1f2933;font-weight:700;cursor:pointer}.question-number.answered{background:#146c43;color:white;border-color:#146c43}.question-number.unanswered{background:white}.question-number.current{outline:3px solid #111;outline-offset:2px}
+        main{min-width:0}.question-card{height:100%;background:white;border-radius:16px;padding:18px 26px;overflow:auto;border-left:6px solid #1769aa;box-shadow:0 10px 30px rgba(0,0,0,.1)}.question-card.hidden{display:none}
+        .question-header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;padding-bottom:8px;border-bottom:2px solid #ecf0f1}.question-header h2{font-size:20px;margin:0}.question-type{background:#92400e;color:white;padding:5px 12px;border-radius:50px;font-size:12px}.question-text h3{font-size:22px;line-height:1.35;margin:0 0 12px;padding:14px 18px;background:#f8f9fa;border-radius:10px}
+        fieldset{border:0;padding:0;margin:0}.options{display:flex;flex-direction:column;gap:7px}.option{display:flex;align-items:center;padding:10px 14px;background:#f8f9fa;border:2px solid #767676;border-radius:10px;cursor:pointer;font-size:19px;line-height:1.3}.option:hover{background:#e3f2fd;border-color:#1769aa}.option input{flex:none;margin:0 12px 0 0;width:20px;height:20px}.hint{color:#92400e;font-size:14px;margin-top:10px;font-weight:700}
+        .matching-container{background:#f8f9fa;border-radius:15px;padding:18px}.matching-columns{display:grid;grid-template-columns:1fr 1fr;gap:18px}.left-column,.right-column{background:white;padding:14px;border-radius:12px}.left-column h4,.right-column h4{color:#12558b;margin:0 0 10px}.matching-item{display:flex;align-items:center;margin-bottom:10px;padding:8px;background:#f8f9fa;border-radius:8px}.item-number{font-weight:700;color:#92400e;min-width:40px}.matching-city{display:flex;align-items:center;gap:12px;width:100%}.city-name{flex:1}.matching-select{padding:8px;border:2px solid #767676;border-radius:8px;width:180px}
+        .question-navigation{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:2px solid #ecf0f1}.nav-actions{display:flex;gap:10px}.btn{padding:10px 18px;border:2px solid transparent;border-radius:50px;font-size:16px;font-weight:700;cursor:pointer}.btn-primary{background:#1769aa;color:white}.btn-primary:hover{background:#12558b}.btn-success{background:#146c43;color:white}.btn-success:hover{background:#0f5535}.btn-warning{background:#92400e;color:white}.btn:disabled{background:#767676;cursor:not-allowed}
+        button:focus-visible,input:focus-visible,select:focus-visible,.question-number:focus-visible{outline:3px solid #111;outline-offset:3px}.option:focus-within{outline:3px solid #111;outline-offset:2px}
+        dialog{border:0;border-radius:16px;padding:0;width:min(520px,calc(100vw - 32px));box-shadow:0 20px 50px rgba(0,0,0,.35)}dialog::backdrop{background:rgba(0,0,0,.55)}.dialog-content{padding:24px}.dialog-content h2{margin-top:0}.unanswered-list{padding-left:24px}.dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+        .warning-message{position:fixed;top:64px;left:0;right:0;background:#92400e;color:white;padding:8px;text-align:center;z-index:900}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+        @media(max-width:768px){.test-header{height:58px;padding:6px 8px;grid-template-columns:minmax(100px,1fr) auto auto;gap:5px}.test-header h1{max-width:26vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.test-progress{display:none}.test-timer{padding:5px 8px;font-size:18px;min-width:70px}.header-submit{padding:8px 10px;font-size:12px}.save-status{top:64px;right:8px}.questions-layout{inset:58px 0 0 0;padding:8px 2vw;grid-template-columns:54px minmax(0,1fr);gap:6px}.question-nav{padding:6px 3px}.question-nav h2{font-size:11px}.question-number{width:38px;height:38px}.question-card{padding:12px}.question-header h2{font-size:17px}.question-type{font-size:11px}.question-text h3{font-size:18px;padding:10px}.option{font-size:16px;padding:8px}.matching-columns{grid-template-columns:1fr 1fr;gap:6px}.left-column,.right-column{padding:8px}.matching-select{width:110px}.question-navigation{align-items:stretch}.nav-actions{gap:6px}.btn{padding:8px 10px;font-size:14px}.warning-message{top:58px}}
+        @media(max-height:700px){.question-card{padding-top:10px;padding-bottom:10px}.question-header{margin-bottom:6px;padding-bottom:6px}.question-text h3{margin-bottom:7px;padding:8px}.options{gap:5px}.option{padding:7px 10px}.question-navigation{margin-top:7px;padding-top:7px}}
+        @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
     </style>
 </head>
 <body>
     {% set total_questions = questions|length %}
-    <div class="test-header">
-        <div><h2>{{ test.title }}</h2></div>
-        <div class="test-timer" id="timer" data-time-left="{{ time_left }}">{{ (time_left // 60) }}:{{ '%02d' % (time_left % 60) }}</div>
-        <button type="submit" form="testForm" class="header-submit" onclick="return confirmTestSubmit()">✅ Тестро анҷом додан</button>
-        <div class="test-progress"><span id="progress">0/{{ total_questions }}</span></div>
-    </div>
-    
-    {% if time_left <= 300 and time_left > 0 %}<div class="warning-message">⚠️ Камтар аз 5 дақиқа вақт мондааст!</div>{% endif %}
-    
-    <form id="testForm" action="{{ url_for('submit_test', attempt_id=attempt.id) }}" method="POST">
-        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-        <div class="questions-container">
-            {% for q in questions %}
-            <div class="question-card {% if loop.index > 1 %}hidden{% endif %}" data-question-id="{{ q.id }}" data-type="{{ q.question_type }}" data-index="{{ loop.index }}">
-                <div class="question-header">
-                    <h3>Саволи {{ loop.index }} аз {{ total_questions }}</h3>
-                    <span class="question-type">{% if q.question_type=='SC' %}Якҷавоба (2 балл){% elif q.question_type=='MC' %}Бисёрҷавоба (5 балл){% else %}Мувофиқоварӣ (то 9 балл){% endif %}</span>
-                </div>
-                <div class="question-text">{{ q.question_text }}</div>
-                
-                {% if q.question_type == 'SC' %}
-                <div class="options">
-                    {% for opt in q.options_list %}
-                    <label class="option"><input type="radio" name="q_{{ q.id }}" value="{{ opt }}" onchange="updateProgress()"><span>{{ opt }}</span></label>
-                    {% endfor %}
-                </div>
-                {% elif q.question_type == 'MC' %}
-                <div class="options">
-                    {% for opt in q.options_list %}
-                    <label class="option"><input type="checkbox" name="q_{{ q.id }}" value="{{ opt }}" onchange="updateProgress()"><span>{{ opt }}</span></label>
-                    {% endfor %}
-                </div>
-                <p class="hint">* Якчанд ҷавоб интихоб кардан мумкин</p>
-                {% else %}
-                <div class="matching-container" data-question-id="{{ q.id }}">
-                    <div class="matching-columns">
-                        <div class="left-column">
-                            <h4>Вилоятҳо:</h4>
-                            {% for i in range(4) %}
-                            <div class="matching-item"><span class="item-number">{{ ['A','B','C','D'][i] }}.</span><span>{{ q.mt_left[i] }}</span></div>
-                            {% endfor %}
-                        </div>
-                        <div class="right-column">
-                            <h4>Шаҳрҳо:</h4>
-                            {% for i in range(4) %}
-                            <div class="matching-item">
-                                <span class="item-number">{{ i+1 }}.</span>
-                                <div class="matching-city">
-                                    <span class="city-name">{{ q.mt_right[i] }}</span>
-                                    <select name="q_{{ q.id }}_{{ i+1 }}" class="matching-select" onchange="updateProgress()">
-                                        <option value="">Интихоб кунед...</option>
-                                        {% for j in range(4) %}<option value="{{ ['A','B','C','D'][j] }}">Вилояти {{ ['A','B','C','D'][j] }}</option>{% endfor %}
-                                    </select>
-                                </div>
-                            </div>
-                            {% endfor %}
-                        </div>
-                    </div>
-                </div>
-                {% endif %}
-                
-                <div class="question-navigation">
-                    {% if loop.index > 1 %}<button type="button" class="btn btn-primary" onclick="showQuestion({{ loop.index - 1 }})">← Саволи қаблӣ</button>{% else %}<button class="btn btn-primary" disabled>← Саволи қаблӣ</button>{% endif %}
-                    {% if loop.index < total_questions %}<button type="button" class="btn btn-primary" onclick="showQuestion({{ loop.index + 1 }})">Саволи навбатӣ →</button>{% else %}<button class="btn btn-primary" disabled>Саволи навбатӣ →</button>{% endif %}
-                </div>
+    <a class="skip-link" href="#main-content">Гузаштан ба саволҳо</a>
+    <header class="test-header">
+        <h1>{{ test.title }}</h1>
+        <div class="test-timer" id="timer" role="timer" aria-live="off" aria-label="Вақти боқимонда" data-time-left="{{ time_left }}">{{ (time_left // 60) }}:{{ '%02d' % (time_left % 60) }}</div>
+        <button type="button" class="header-submit" onclick="openSubmitDialog()">Тестро анҷом додан</button>
+        <output class="test-progress" id="progress" role="status" aria-live="polite" aria-atomic="true">0/{{ total_questions }}</output>
+    </header>
+    <div id="saveStatus" class="save-status online" role="status" aria-live="polite">Ҷавобҳо сабт мешаванд</div>
+    <div id="liveStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+    {% if time_left <= 300 and time_left > 0 %}<div class="warning-message" role="status">Камтар аз 5 дақиқа вақт мондааст!</div>{% endif %}
+
+    <div class="questions-layout">
+        <nav class="question-nav" aria-label="Рӯи саволҳо">
+            <h2>Саволҳо</h2>
+            <div class="question-list">
+                {% for q in questions %}
+                <button type="button" class="question-number unanswered" data-question-number="{{ loop.index }}" data-question-id="{{ q.id }}" onclick="showQuestion({{ loop.index }})" aria-label="Саволи {{ loop.index }}">{{ loop.index }}</button>
+                {% endfor %}
             </div>
-            {% endfor %}
+        </nav>
+        <main id="main-content" tabindex="-1">
+            <form id="testForm" action="{{ url_for('submit_test', attempt_id=attempt.id) }}" method="POST">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                {% for q in questions %}
+                <section class="question-card {% if loop.index > 1 %}hidden{% endif %}" data-question-id="{{ q.id }}" data-type="{{ q.question_type }}" data-index="{{ loop.index }}" aria-labelledby="question-title-{{ q.id }}">
+                    <div class="question-header">
+                        <h2 id="question-heading-{{ q.id }}">Саволи {{ loop.index }} аз {{ total_questions }}</h2>
+                        <span class="question-type">{% if q.question_type=='SC' %}Якҷавоба (2 балл){% elif q.question_type=='MC' %}Бисёрҷавоба (5 балл){% else %}Мувофиқоварӣ (9 балл){% endif %}</span>
+                    </div>
+                    <div class="question-text"><h3 id="question-title-{{ q.id }}" tabindex="-1">{{ q.question_text }}</h3></div>
+
+                    {% if q.question_type == 'SC' %}
+                    <fieldset>
+                        <legend class="sr-only">Ҷавобҳоро барои саволи {{ loop.index }} интихоб кунед</legend>
+                        <div class="options">
+                            {% for opt in q.options_list %}
+                            <label class="option" for="q-{{ q.id }}-{{ loop.index }}"><input id="q-{{ q.id }}-{{ loop.index }}" type="radio" name="q_{{ q.id }}" value="{{ opt }}" onchange="answerChanged()"><span>{{ opt }}</span></label>
+                            {% endfor %}
+                        </div>
+                    </fieldset>
+                    {% elif q.question_type == 'MC' %}
+                    <fieldset>
+                        <legend class="sr-only">Якчанд ҷавобро барои саволи {{ loop.index }} интихоб кунед</legend>
+                        <div class="options">
+                            {% for opt in q.options_list %}
+                            <label class="option" for="q-{{ q.id }}-{{ loop.index }}"><input id="q-{{ q.id }}-{{ loop.index }}" type="checkbox" name="q_{{ q.id }}" value="{{ opt }}" onchange="answerChanged()"><span>{{ opt }}</span></label>
+                            {% endfor %}
+                        </div>
+                    </fieldset>
+                    <p class="hint">Якчанд ҷавоб интихоб кардан мумкин аст</p>
+                    {% else %}
+                    <fieldset>
+                        <legend class="sr-only">Ҷавобҳои мувофиқро барои саволи {{ loop.index }} интихоб кунед</legend>
+                        <div class="matching-container">
+                            <div class="matching-columns">
+                                <div class="left-column"><h4>Вилоятҳо</h4>{% for i in range(4) %}<div class="matching-item"><span class="item-number">{{ ['A','B','C','D'][i] }}.</span><span>{{ q.mt_left[i] }}</span></div>{% endfor %}</div>
+                                <div class="right-column"><h4>Шаҳрҳо</h4>{% for i in range(4) %}<div class="matching-item"><span class="item-number">{{ i+1 }}.</span><div class="matching-city"><label class="city-name" for="q-{{ q.id }}-{{ i+1 }}">{{ q.mt_right[i] }}</label><select id="q-{{ q.id }}-{{ i+1 }}" name="q_{{ q.id }}_{{ i+1 }}" class="matching-select" onchange="answerChanged()"><option value="">Интихоб кунед</option>{% for j in range(4) %}<option value="{{ ['A','B','C','D'][j] }}">Вилояти {{ ['A','B','C','D'][j] }}</option>{% endfor %}</select></div></div>{% endfor %}</div>
+                            </div>
+                        </div>
+                    </fieldset>
+                    {% endif %}
+
+                    <nav class="question-navigation" aria-label="Навигатсияи савол">
+                        {% if loop.index > 1 %}<button type="button" class="btn btn-primary" onclick="showQuestion({{ loop.index - 1 }}, true)">Саволи қаблӣ</button>{% else %}<button type="button" class="btn btn-primary" disabled>Саволи қаблӣ</button>{% endif %}
+                        <div class="nav-actions">
+                            <button type="button" class="btn btn-warning" onclick="skipQuestion({{ loop.index }})">Гузаштан</button>
+                            <button type="button" class="btn btn-success" onclick="acceptAnswer({{ loop.index }})">Ҷавобро қабул кардан</button>
+                        </div>
+                        {% if loop.index < total_questions %}<button type="button" class="btn btn-primary" onclick="showQuestion({{ loop.index + 1 }}, true)">Саволи навбатӣ</button>{% else %}<button type="button" class="btn btn-primary" disabled>Саволи навбатӣ</button>{% endif %}
+                    </nav>
+                </section>
+                {% endfor %}
+            </form>
+        </main>
+    </div>
+
+    <dialog id="unansweredDialog" aria-labelledby="unansweredTitle">
+        <div class="dialog-content">
+            <h2 id="unansweredTitle">Саволҳои беҷавоб</h2>
+            <p id="unansweredSummary"></p>
+            <ol id="unansweredList" class="unanswered-list"></ol>
+            <div class="dialog-actions">
+                <button type="button" class="btn btn-primary" onclick="closeSubmitDialog()">Бозгашт ба тест</button>
+                <button type="button" class="btn btn-warning" id="forceSubmit" onclick="confirmFinalSubmit()">Ба ҳар ҳол супоридан</button>
+            </div>
         </div>
-    </form>
+    </dialog>
 
 <script>
-// Функсия барои нишон додани саволҳо якто-якто
-function showQuestion(index) {
-    document.querySelectorAll('.question-card').forEach((q, i) => {
-        q.classList.toggle('hidden', q.dataset.index != index);
+const attemptId = {{ attempt.id }};
+const saveUrl = {{ url_for('save_answers', attempt_id=attempt.id)|tojson }};
+const storageKey = `test_answers_${attemptId}`;
+const savedAnswers = JSON.parse({{ saved_answers_json|tojson }});
+let submitted = false;
+let warnedFive = {{ 'true' if time_left <= 300 else 'false' }};
+let warnedOne = {{ 'true' if time_left <= 60 else 'false' }};
+
+function serializeAnswers() {
+    const result = {};
+    document.querySelectorAll('.question-card').forEach(card => {
+        const id = card.dataset.questionId;
+        const type = card.dataset.type;
+        if (type === 'SC') {
+            const selected = card.querySelector(`input[name="q_${id}"]:checked`);
+            result[id] = selected ? selected.value : '';
+        } else if (type === 'MC') {
+            result[id] = Array.from(card.querySelectorAll(`input[name="q_${id}"]:checked`)).map(input => input.value);
+        } else {
+            const values = {};
+            card.querySelectorAll(`select[name^="q_${id}_"]`).forEach(select => {
+                values[select.name] = select.value;
+            });
+            result[id] = values;
+        }
     });
-    updateProgress();
+    return result;
 }
 
-// Функсия барои навсозии прогресс
+function restoreAnswers() {
+    document.querySelectorAll('.question-card').forEach(card => {
+        const id = card.dataset.questionId;
+        const type = card.dataset.type;
+        const value = savedAnswers[id];
+        if (type === 'SC' && typeof value === 'string') {
+            card.querySelectorAll(`input[name="q_${id}"]`).forEach(input => input.checked = input.value === value);
+        } else if (type === 'MC' && Array.isArray(value)) {
+            card.querySelectorAll(`input[name="q_${id}"]`).forEach(input => input.checked = value.includes(input.value));
+        } else if (type === 'MT' && value && typeof value === 'object') {
+            card.querySelectorAll(`select[name^="q_${id}_"]`).forEach(select => {
+                if (value[select.name]) select.value = value[select.name];
+            });
+        }
+    });
+}
+
+function isAnswered(card) {
+    const id = card.dataset.questionId;
+    if (card.dataset.type === 'SC') return !!card.querySelector(`input[name="q_${id}"]:checked`);
+    if (card.dataset.type === 'MC') return !!card.querySelector(`input[name="q_${id}"]:checked`);
+    const selects = Array.from(card.querySelectorAll(`select[name^="q_${id}_"]`));
+    return selects.length > 0 && selects.every(select => select.value !== '');
+}
+
 function updateProgress() {
     let answered = 0;
-    const questions = document.querySelectorAll('.question-card');
-    const total = questions.length;
-    
-    questions.forEach(q => {
-        const id = q.dataset.questionId;
-        const type = q.dataset.type;
-        
-        if (type === 'SC') {
-            const radios = q.querySelectorAll(`input[name="q_${id}"]`);
-            if (Array.from(radios).some(r => r.checked)) answered++;
-        } 
-        else if (type === 'MC') {
-            const checkboxes = q.querySelectorAll(`input[name="q_${id}"]`);
-            if (Array.from(checkboxes).some(c => c.checked)) answered++;
-        } 
-        else if (type === 'MT') {
-            const selects = q.querySelectorAll(`select[name^="q_${id}_"]`);
-            if (selects.length && Array.from(selects).every(s => s.value !== '')) answered++;
-        }
+    document.querySelectorAll('.question-card').forEach(card => {
+        const number = card.dataset.index;
+        const nav = document.querySelector(`.question-number[data-question-id="${card.dataset.questionId}"]`);
+        const answeredNow = isAnswered(card);
+        if (answeredNow) answered++;
+        nav.classList.toggle('answered', answeredNow);
+        nav.classList.toggle('unanswered', !answeredNow);
     });
-    
-    document.getElementById('progress').innerText = `${answered}/${total}`;
+    document.getElementById('progress').textContent = `${answered}/${document.querySelectorAll('.question-card').length}`;
 }
 
-// Функсия барои ҳисоб кардани холҳои MT
-function calculateMTScores() {
-    // Холҳо дар сервер ҳисоб мешаванд; ба форма холҳои бо браузер ҳисобшуда илова намекунем.
-}
-
-// Тасдиқи анҷоми тест
-function confirmTestSubmit() {
-    // Ҳисоб кардани холҳои MT
-    calculateMTScores();
-    
-    // Ҳисоб кардани шумораи саволҳои ҷавобдодашуда
-    const questions = document.querySelectorAll('.question-card');
-    let answered = 0;
-    
-    questions.forEach(q => {
-        const id = q.dataset.questionId;
-        const type = q.dataset.type;
-        
-        if (type === 'SC') {
-            const radios = q.querySelectorAll(`input[name="q_${id}"]`);
-            if (Array.from(radios).some(r => r.checked)) answered++;
-        } 
-        else if (type === 'MC') {
-            const checkboxes = q.querySelectorAll(`input[name="q_${id}"]`);
-            if (Array.from(checkboxes).some(c => c.checked)) answered++;
-        } 
-        else if (type === 'MT') {
-            const selects = q.querySelectorAll(`select[name^="q_${id}_"]`);
-            if (selects.length && Array.from(selects).every(s => s.value !== '')) answered++;
-        }
+function showQuestion(index, moveFocus=false) {
+    let activeCard = null;
+    document.querySelectorAll('.question-card').forEach(card => {
+        const active = card.dataset.index == index;
+        card.classList.toggle('hidden', !active);
+        if (active) activeCard = card;
     });
-    
-    const total = questions.length;
-    let message = `Шумо ${answered} аз ${total} саволро ҷавоб додаед.\n`;
-    if (answered < total) {
-        message += `${total - answered} савол ҷавоб дода нашудааст.\n`;
+    document.querySelectorAll('.question-number').forEach(button => {
+        button.classList.toggle('current', button.dataset.questionNumber == index);
+        button.setAttribute('aria-current', button.dataset.questionNumber == index ? 'step' : 'false');
+    });
+    updateProgress();
+    if (moveFocus && activeCard) {
+        activeCard.querySelector('.question-text h3').focus();
+        document.getElementById('liveStatus').textContent = `Саволи ${index} кушода шуд`;
     }
-    message += 'Оё шумо боварӣ доред, ки мехоҳед тестро анҷом диҳед?';
-    
-    return confirm(message);
 }
 
-// Таймер
+function skipQuestion(index) {
+    const total = document.querySelectorAll('.question-card').length;
+    showQuestion(index < total ? index + 1 : 1, true);
+}
+
+function answerChanged() {
+    updateProgress();
+}
+
+function acceptAnswer(index) {
+    const answers = serializeAnswers();
+    localStorage.setItem(storageKey, JSON.stringify(answers));
+    updateSaveStatus('saving');
+    flushAnswers(true);
+    showQuestion(index < document.querySelectorAll('.question-card').length ? index + 1 : index, true);
+}
+
+function updateSaveStatus(state) {
+    const status = document.getElementById('saveStatus');
+    status.className = `save-status ${state === 'offline' ? 'offline' : 'online'}`;
+    status.textContent = state === 'offline' ? 'Интернет нест — ҷавобҳо дар браузер нигоҳ дошта мешаванд' : state === 'saving' ? 'Ҷавобҳо сабт мешаванд…' : 'Ҷавобҳои охирин сабт шуд';
+}
+
+async function flushAnswers(fromAccept=false) {
+    const answers = serializeAnswers();
+    localStorage.setItem(storageKey, JSON.stringify(answers));
+    if (!navigator.onLine) {
+        updateSaveStatus('offline');
+        return;
+    }
+    try {
+        const response = await fetch(saveUrl, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('input[name="_csrf_token"]').value},
+            body: JSON.stringify({answers})
+        });
+        if (!response.ok) throw new Error('save failed');
+        localStorage.removeItem(storageKey);
+        updateSaveStatus('saved');
+        if (fromAccept) document.getElementById('liveStatus').textContent = 'Ҷавоб қабул ва сабт шуд';
+    } catch (error) {
+        updateSaveStatus('offline');
+    }
+}
+
+function flushPendingOnLoad() {
+    const pending = localStorage.getItem(storageKey);
+    if (pending) {
+        try {
+            const answers = JSON.parse(pending);
+            fetch(saveUrl, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('input[name="_csrf_token"]').value},
+                body: JSON.stringify({answers})
+            }).then(response => { if (response.ok) localStorage.removeItem(storageKey); });
+        } catch (error) {}
+    }
+}
+
+function unansweredCards() {
+    return Array.from(document.querySelectorAll('.question-card')).filter(card => !isAnswered(card));
+}
+
+function openSubmitDialog() {
+    const unanswered = unansweredCards();
+    if (!unanswered.length) {
+        confirmFinalSubmit();
+        return;
+    }
+    const list = document.getElementById('unansweredList');
+    list.innerHTML = '';
+    unanswered.forEach(card => {
+        const number = card.dataset.index;
+        const item = document.createElement('li');
+        const link = document.createElement('button');
+        link.type = 'button';
+        link.className = 'btn btn-primary';
+        link.textContent = `Саволи ${number}`;
+        link.onclick = () => { closeSubmitDialog(); showQuestion(Number(number), true); };
+        item.appendChild(link);
+        list.appendChild(item);
+    });
+    document.getElementById('unansweredSummary').textContent = `${unanswered.length} аз ${document.querySelectorAll('.question-card').length} савол беҷавоб аст.`;
+    document.getElementById('unansweredDialog').showModal();
+}
+
+function closeSubmitDialog() {
+    document.getElementById('unansweredDialog').close();
+}
+
+function confirmFinalSubmit() {
+    if (submitted) return;
+    const unanswered = unansweredCards();
+    let message = `Шумо ${document.querySelectorAll('.question-card').length - unanswered.length} аз ${document.querySelectorAll('.question-card').length} саволро ҷавоб додаед.\nОё мехоҳед тестро супоред?`;
+    if (!confirm(message)) return;
+    submitted = true;
+    const form = document.getElementById('testForm');
+    form.setAttribute('data-submitted', 'true');
+    flushAnswers();
+    setTimeout(() => form.submit(), 50);
+}
+
 let timer = document.getElementById('timer');
-if (timer) {
-    let timeLeft = parseInt(timer.dataset.timeLeft);
-    let timerInterval = setInterval(() => {
-        if (timeLeft <= 0) {
-            clearInterval(timerInterval);
-            document.getElementById('testForm').submit();
-        } else {
-            timeLeft--;
-            let minutes = Math.floor(timeLeft / 60);
-            let seconds = timeLeft % 60;
-            timer.innerText = `${minutes}:${seconds.toString().padStart(2, '0')}`;
-            if (timeLeft < 300) {
-                timer.style.background = '#e74c3c';
-            }
-        }
-    }, 1000);
-}
+let timeLeft = parseInt(timer.dataset.timeLeft);
+const timerInterval = setInterval(() => {
+    if (timeLeft <= 0) {
+        clearInterval(timerInterval);
+        submitted = true;
+        document.getElementById('testForm').setAttribute('data-submitted', 'true');
+        flushAnswers();
+        setTimeout(() => document.getElementById('testForm').submit(), 50);
+        return;
+    }
+    timeLeft--;
+    const minutes = Math.floor(timeLeft / 60);
+    const seconds = timeLeft % 60;
+    timer.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+    if (!warnedFive && timeLeft <= 300) {
+        warnedFive = true;
+        document.getElementById('liveStatus').textContent = 'Камтар аз 5 дақиқа вақт мондааст';
+        timer.style.background = '#92400e';
+    }
+    if (!warnedOne && timeLeft <= 60) {
+        warnedOne = true;
+        document.getElementById('liveStatus').textContent = 'Камтар аз 1 дақиқа вақт мондааст';
+        timer.style.background = '#b91c1c';
+    }
+}, 1000);
 
-// Пешгирии refresh
-window.addEventListener('beforeunload', (e) => {
+window.addEventListener('beforeunload', event => {
     const form = document.getElementById('testForm');
     if (form && !form.hasAttribute('data-submitted')) {
-        e.preventDefault();
-        e.returnValue = 'Ҷавобҳои шумо гум мешаванд!';
+        localStorage.setItem(storageKey, JSON.stringify(serializeAnswers()));
+        event.preventDefault();
+        event.returnValue = '';
     }
 });
+window.addEventListener('offline', () => updateSaveStatus('offline'));
+window.addEventListener('online', () => flushAnswers());
 
-// Боркунии саҳифа
 document.addEventListener('DOMContentLoaded', () => {
+    restoreAnswers();
     updateProgress();
     showQuestion(1);
+    flushPendingOnLoad();
+    setInterval(() => flushAnswers(), 5000);
 });
 </script>
 </body>

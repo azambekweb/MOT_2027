@@ -193,7 +193,7 @@
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                 <div class="form-group">
                     <label for="code">Кодро дохил кунед</label>
-                    <input type="text" id="code" name="code" placeholder="Масалан: 100-45" required>
+                    <input type="text" id="code" name="code" placeholder="Масалан: 11SAFTSA" maxlength="8" pattern="[A-Z0-9]{8}" autocomplete="off" spellcheck="false" required>
                 </div>
                 
                 <button type="submit" class="btn btn-primary">Дохил шудан</button>
@@ -213,4 +213,12 @@
         </div>
     </div>
 </body>
+<script>
+const studentCodeInput = document.getElementById('code');
+if (studentCodeInput) {
+    studentCodeInput.addEventListener('input', function () {
+        this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    });
+}
+</script>
 </html>

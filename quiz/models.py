@@ -1,5 +1,6 @@
 import random
 import string
+import re
 from datetime import datetime
 
 from django.db import models
@@ -38,12 +39,20 @@ class Student(models.Model):
         db_table = 'student'
 
     def generate_code(self):
+        alphabet = string.ascii_uppercase + string.digits
         for _ in range(1000):
-            code = f"100-{''.join(random.choices(string.digits, k=2))}"
+            code = ''.join(random.SystemRandom().choice(alphabet) for _ in range(8))
             if not Student.objects.filter(code=code).exists():
                 self.code = code
                 return code
         raise RuntimeError('Коди холии донишҷӯ ёфт нашуд; рақамҳои кодро зиёд кунед.')
+
+    def ensure_code_format(self):
+        if re.fullmatch(r'[A-Z0-9]{8}', self.code or ''):
+            return False
+        self.generate_code()
+        self.save(update_fields=['code'])
+        return True
 
     def soft_delete(self):
         self.is_active = False

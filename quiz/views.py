@@ -1,6 +1,7 @@
 import io
 import json
 import logging
+import random
 import secrets
 from datetime import datetime, timedelta
 
@@ -64,7 +65,8 @@ def index(request):
 def student_login(request):
     if request.method != 'POST':
         return redirect('index')
-    student = Student.objects.filter(code=request.POST.get('code'), is_active=True).first()
+    submitted_code = (request.POST.get('code') or '').strip().upper()
+    student = Student.objects.filter(code=submitted_code, is_active=True).first()
     if student:
         request.session.flush()
         request.session['student_id'] = student.id
@@ -115,16 +117,17 @@ def start_test(request, test_id):
         return redirect('student_dashboard')
     if TestAttempt.objects.filter(student_id=student.id, test_id=test_id, completed=True).exists():
         return redirect('student_results')
-    existing_attempt = TestAttempt.objects.filter(
-        student_id=student.id,
-        test_id=test_id,
-        completed=False,
-    ).first()
-    if existing_attempt:
-        return redirect('take_test', attempt_id=existing_attempt.id)
-    attempt = TestAttempt(student_id=student.id, test_id=test_id, start_time=datetime.utcnow())
-    attempt.save(force_insert=True)
-    return redirect('take_test', attempt_id=attempt.id)
+    with transaction.atomic():
+        existing_attempt = TestAttempt.objects.select_for_update().filter(
+            student_id=student.id,
+            test_id=test_id,
+            completed=False,
+        ).first()
+        if existing_attempt:
+            return redirect('take_test', attempt_id=existing_attempt.id)
+        attempt = TestAttempt(student_id=student.id, test_id=test_id, start_time=datetime.utcnow())
+        attempt.save(force_insert=True)
+        return redirect('take_test', attempt_id=attempt.id)
 
 
 def take_test(request, attempt_id):
@@ -137,7 +140,38 @@ def take_test(request, attempt_id):
     if datetime.utcnow() > deadline + timedelta(seconds=30):
         flash(request, 'Муҳлати тест ба охир расидааст.', 'warning')
         return redirect('student_dashboard')
-    questions = list(Question.objects.filter(test_id=attempt.test_id))
+    all_questions = list(Question.objects.filter(test_id=attempt.test_id))
+    try:
+        saved_state = json.loads(attempt.answers or '{}')
+        if not isinstance(saved_state, dict):
+            saved_state = {}
+    except (TypeError, ValueError):
+        saved_state = {}
+
+    selected_ids = saved_state.get('__question_ids')
+    if isinstance(selected_ids, list) and len(selected_ids) == 25:
+        by_id = {question.id: question for question in all_questions}
+        questions = [by_id[qid] for qid in selected_ids if qid in by_id]
+    else:
+        by_type = {
+            'SC': [q for q in all_questions if q.question_type == 'SC'],
+            'MC': [q for q in all_questions if q.question_type == 'MC'],
+            'MT': [q for q in all_questions if q.question_type == 'MT'],
+        }
+        if len(by_type['SC']) >= 15 and len(by_type['MC']) >= 5 and len(by_type['MT']) >= 5:
+            questions = (
+                random.sample(by_type['SC'], 15)
+                + random.sample(by_type['MC'], 5)
+                + random.sample(by_type['MT'], 5)
+            )
+            random.shuffle(questions)
+        else:
+            questions = all_questions
+            random.shuffle(questions)
+        saved_state['__question_ids'] = [question.id for question in questions]
+        attempt.answers = json.dumps(saved_state, ensure_ascii=False)
+        attempt.save(update_fields=['answers'])
+
     for question in questions:
         question.options_list = json.loads(question.options) if question.options else []
         question.correct_list = []
@@ -154,7 +188,45 @@ def take_test(request, attempt_id):
         'test': attempt.test,
         'questions': questions,
         'time_left': time_left,
+        'saved_answers': saved_state,
+        'saved_answers_json': json.dumps(saved_state, ensure_ascii=False),
     })
+
+
+def save_answers(request, attempt_id):
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    if not current_student(request):
+        return JsonResponse({'error': 'Not authorized'}, status=401)
+    attempt = get_student_attempt(request, attempt_id)
+    if attempt.completed:
+        return JsonResponse({'error': 'Тест аллакай супорида шудааст.'}, status=409)
+
+    deadline = attempt.start_time + timedelta(minutes=attempt.test.time_limit)
+    if datetime.utcnow() > deadline + timedelta(seconds=30):
+        return JsonResponse({'error': 'Муҳлати тест ба охир расидааст.'}, status=410)
+
+    try:
+        payload = json.loads(request.body or '{}')
+    except (TypeError, ValueError):
+        return JsonResponse({'error': 'Маълумоти ҷавоб нодуруст аст.'}, status=400)
+    answers = payload.get('answers') if isinstance(payload, dict) else None
+    if not isinstance(answers, dict):
+        return JsonResponse({'error': 'Маълумоти ҷавоб нодуруст аст.'}, status=400)
+
+    try:
+        current = json.loads(attempt.answers or '{}')
+        if not isinstance(current, dict):
+            current = {}
+    except (TypeError, ValueError):
+        current = {}
+    question_ids = current.get('__question_ids')
+    current.update(answers)
+    if question_ids is not None:
+        current['__question_ids'] = question_ids
+    attempt.answers = json.dumps(current, ensure_ascii=False)
+    attempt.save(update_fields=['answers'])
+    return JsonResponse({'ok': True, 'saved_at': get_tajikistan_time().isoformat()})
 
 
 def submit_test(request, attempt_id):
@@ -257,6 +329,12 @@ def student_logout(request):
 
 
 def admin_login(request):
+    if request.session.get('admin'):
+        next_url = request.session.pop('admin_next', None)
+        if next_url and next_url != '/admin/login':
+            return redirect(next_url)
+        return redirect('admin_dashboard')
+
     if request.method == 'POST':
         username = request.POST.get('username')
         password = request.POST.get('password') or ''
@@ -278,12 +356,16 @@ def admin_login(request):
             flash(request, 'Танзимоти пароли админ нодуруст аст.', 'danger')
             return render(request, 'admin/login.html')
         if valid_credentials and password_matches:
+            next_url = request.session.get('admin_next')
             request.session.flush()
             request.session['admin'] = True
             request.session['app_start_time'] = format_tajikistan_time(
                 get_tajikistan_time(),
                 '%d.%m.%Y %H:%M:%S',
             )
+            if next_url and next_url != '/admin/login':
+                request.session.pop('admin_next', None)
+                return redirect(next_url)
             return redirect('admin_dashboard')
         if not admin_hash and not admin_password:
             if environment_configured:
@@ -350,6 +432,8 @@ def admin_dashboard(request):
 def admin_students(request):
     if not request.session.get('admin'):
         return redirect('admin_login')
+    for existing_student in Student.objects.all():
+        existing_student.ensure_code_format()
     if request.method == 'POST':
         group_name = request.POST.get('group_name')
         group = Group.objects.filter(name=group_name).first()
@@ -514,10 +598,25 @@ def create_test(request):
         return redirect('create_test')
     try:
         parsed_questions = parse_test_docx(upload)
+        sc_count = sum(1 for item in parsed_questions if item['type'] == 'SC')
+        mc_count = sum(1 for item in parsed_questions if item['type'] == 'MC')
+        mt_count = sum(1 for item in parsed_questions if item['type'] == 'MT')
+        if sc_count < 15 or mc_count < 5 or mt_count < 5:
+            raise ValueError(
+                f'Тақсимоти стандартӣ лозим аст: 15 SC / 5 MC / 5 MT. '
+                f'Ёфт шуд: {sc_count} SC / {mc_count} MC / {mt_count} MT.'
+            )
+        sc_questions = random.sample([item for item in parsed_questions if item['type'] == 'SC'], 15)
+        mc_questions = random.sample([item for item in parsed_questions if item['type'] == 'MC'], 5)
+        mt_questions = random.sample([item for item in parsed_questions if item['type'] == 'MT'], 5)
+        selected_questions = sc_questions + mc_questions + mt_questions
+        random.shuffle(selected_questions)
+        if sum(item['points'] for item in selected_questions) != 100:
+            raise ValueError('Ҷамъбасти хол бояд 100 бошад.')
         with transaction.atomic():
             test = Test(title=title, description=description, time_limit=time_limit)
             test.save(force_insert=True)
-            for item in parsed_questions:
+            for item in selected_questions:
                 Question(
                     test_id=test.id,
                     question_type=item['type'],
