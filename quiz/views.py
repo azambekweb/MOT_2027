@@ -20,6 +20,10 @@ from .models import Group, GroupTest, HighScore, Question, Student, StudentStats
 
 
 TAJIKISTAN_TZ = pytz.timezone('Asia/Dushanbe')
+STANDARD_QUESTION_COUNTS = {'SC': 15, 'MC': 5, 'MT': 5}
+STANDARD_QUESTION_POINTS = {'SC': 1, 'MC': 3, 'MT': 6}
+STANDARD_TOTAL_QUESTIONS = sum(STANDARD_QUESTION_COUNTS.values())
+STANDARD_TOTAL_SCORE = 60
 
 
 def get_tajikistan_time():
@@ -56,6 +60,88 @@ def get_student_attempt(request, attempt_id):
     if student is None:
         return None
     return get_object_or_404(TestAttempt, id=attempt_id, student_id=student.id)
+
+
+def _has_standard_distribution(questions):
+    if len(questions) != STANDARD_TOTAL_QUESTIONS:
+        return False
+    if len({question.id for question in questions}) != STANDARD_TOTAL_QUESTIONS:
+        return False
+    counts = {question_type: 0 for question_type in STANDARD_QUESTION_COUNTS}
+    for question in questions:
+        if question.question_type not in counts:
+            return False
+        counts[question.question_type] += 1
+    return counts == STANDARD_QUESTION_COUNTS
+
+
+def _score_question(question_type, correct_answers, options, submitted):
+    if question_type == 'SC':
+        return STANDARD_QUESTION_POINTS['SC'] if submitted in options and submitted in correct_answers else 0
+    if question_type == 'MC':
+        selected = set(submitted or [])
+        return (
+            STANDARD_QUESTION_POINTS['MC']
+            if selected and selected.issubset(set(options)) and selected == set(correct_answers)
+            else 0
+        )
+    if question_type == 'MT':
+        correct_count = sum(
+            1
+            for index in range(4)
+            if index < len(correct_answers)
+            and index < len(submitted)
+            and submitted[index] == correct_answers[index]
+        )
+        return {
+            4: STANDARD_QUESTION_POINTS['MT'],
+            3: 4,
+            2: 2,
+        }.get(correct_count, 0)
+    return 0
+
+
+def _get_attempt_questions(attempt, question_pool):
+    try:
+        saved_state = json.loads(attempt.answers or '{}')
+    except (TypeError, ValueError):
+        saved_state = {}
+    if not isinstance(saved_state, dict):
+        saved_state = {}
+
+    by_id = {question.id: question for question in question_pool}
+    selected_ids = saved_state.get('__question_ids')
+    if selected_ids is not None:
+        if not isinstance(selected_ids, list):
+            raise ValueError('Ин кӯшиши тест рӯйхати саволҳои дуруст надорад. Аз саҳифаи асосӣ тестро аз нав оғоз кунед.')
+        if len(selected_ids) != STANDARD_TOTAL_QUESTIONS or any(type(qid) is not int for qid in selected_ids):
+            raise ValueError('Рӯйхати саволҳои ин кӯшиши тест нодуруст аст. Аз саҳифаи асосӣ тестро аз нав оғоз кунед.')
+        selected = [by_id[qid] for qid in selected_ids if qid in by_id]
+        if _has_standard_distribution(selected):
+            return selected, saved_state
+        raise ValueError('Саволҳои ин кӯшиши тест ба стандарт мувофиқ нестанд. Аз саҳифаи асосӣ тестро аз нав оғоз кунед.')
+
+    by_type = {
+        question_type: [
+            question for question in question_pool
+            if question.question_type == question_type
+        ]
+        for question_type in STANDARD_QUESTION_COUNTS
+    }
+    if any(
+        len(by_type[question_type]) < required_count
+        for question_type, required_count in STANDARD_QUESTION_COUNTS.items()
+    ):
+        raise ValueError('Ин тест ба стандарти 25 савол (15 SC, 5 MC ва 5 MT) мувофиқ нест.')
+
+    selected = []
+    for question_type, required_count in STANDARD_QUESTION_COUNTS.items():
+        selected.extend(random.sample(by_type[question_type], required_count))
+    random.shuffle(selected)
+    saved_state['__question_ids'] = [question.id for question in selected]
+    attempt.answers = json.dumps(saved_state, ensure_ascii=False)
+    attempt.save(update_fields=['answers'])
+    return selected, saved_state
 
 
 def index(request):
@@ -142,35 +228,10 @@ def take_test(request, attempt_id):
         return redirect('student_dashboard')
     all_questions = list(Question.objects.filter(test_id=attempt.test_id))
     try:
-        saved_state = json.loads(attempt.answers or '{}')
-        if not isinstance(saved_state, dict):
-            saved_state = {}
-    except (TypeError, ValueError):
-        saved_state = {}
-
-    selected_ids = saved_state.get('__question_ids')
-    if isinstance(selected_ids, list) and len(selected_ids) == 25:
-        by_id = {question.id: question for question in all_questions}
-        questions = [by_id[qid] for qid in selected_ids if qid in by_id]
-    else:
-        by_type = {
-            'SC': [q for q in all_questions if q.question_type == 'SC'],
-            'MC': [q for q in all_questions if q.question_type == 'MC'],
-            'MT': [q for q in all_questions if q.question_type == 'MT'],
-        }
-        if len(by_type['SC']) >= 15 and len(by_type['MC']) >= 5 and len(by_type['MT']) >= 5:
-            questions = (
-                random.sample(by_type['SC'], 15)
-                + random.sample(by_type['MC'], 5)
-                + random.sample(by_type['MT'], 5)
-            )
-            random.shuffle(questions)
-        else:
-            questions = all_questions
-            random.shuffle(questions)
-        saved_state['__question_ids'] = [question.id for question in questions]
-        attempt.answers = json.dumps(saved_state, ensure_ascii=False)
-        attempt.save(update_fields=['answers'])
+        questions, saved_state = _get_attempt_questions(attempt, all_questions)
+    except ValueError as exc:
+        flash(request, str(exc), 'danger')
+        return redirect('student_dashboard')
 
     for question in questions:
         question.options_list = json.loads(question.options) if question.options else []
@@ -238,11 +299,16 @@ def submit_test(request, attempt_id):
     if attempt.completed:
         return redirect('student_results')
     deadline = attempt.start_time + timedelta(minutes=attempt.test.time_limit)
-    questions = list(Question.objects.filter(test_id=attempt.test_id))
+    all_questions = list(Question.objects.filter(test_id=attempt.test_id))
+    try:
+        questions, _ = _get_attempt_questions(attempt, all_questions)
+    except ValueError as exc:
+        flash(request, str(exc), 'danger')
+        return redirect('student_dashboard')
     if datetime.utcnow() > deadline + timedelta(seconds=30):
         attempt.completed = True
         attempt.score = 0
-        attempt.max_score = sum(question.points or 0 for question in questions)
+        attempt.max_score = STANDARD_TOTAL_SCORE
         attempt.end_time = datetime.utcnow()
         attempt.save(update_fields=['completed', 'score', 'max_score', 'end_time'])
         flash(request, 'Муҳлати тест ба охир расид; натиҷаи холӣ сабт шуд.', 'warning')
@@ -250,47 +316,45 @@ def submit_test(request, attempt_id):
 
     answers = {}
     total_score = 0
-    max_score = sum(question.points or 0 for question in questions)
+    max_score = STANDARD_TOTAL_SCORE
     for question in questions:
         if question.question_type == 'SC':
             answer = request.POST.get(f'q_{question.id}')
             if answer:
                 answers[str(question.id)] = answer
-                correct_answers = json.loads(question.correct_answers)
-                options = json.loads(question.options or '[]')
-                if answer in options and answer == correct_answers[0]:
-                    total_score += question.points or 2
             else:
                 answers[str(question.id)] = ''
+            total_score += _score_question(
+                'SC',
+                json.loads(question.correct_answers or '[]'),
+                json.loads(question.options or '[]'),
+                answer,
+            )
         elif question.question_type == 'MC':
             selected_answers = request.POST.getlist(f'q_{question.id}')
             if selected_answers:
                 answers[str(question.id)] = selected_answers
-                correct = set(json.loads(question.correct_answers))
-                selected = set(selected_answers)
-                options = set(json.loads(question.options or '[]'))
-                if selected.issubset(options) and selected == correct:
-                    total_score += question.points or 5
             else:
                 answers[str(question.id)] = []
+            total_score += _score_question(
+                'MC',
+                json.loads(question.correct_answers or '[]'),
+                json.loads(question.options or '[]'),
+                selected_answers,
+            )
         elif question.question_type == 'MT':
+            submitted_answers = []
             for index in range(1, 5):
                 answer = request.POST.get(f'q_{question.id}_{index}')
+                submitted_answers.append(answer)
                 if answer:
                     answers[f'{question.id}_{index}'] = answer
-            correct = json.loads(question.correct_answers or '[]')
-            correct_count = sum(
-                1
-                for index in range(1, 5)
-                if request.POST.get(f'q_{question.id}_{index}')
-                == (correct[index - 1] if index <= len(correct) else None)
+            total_score += _score_question(
+                'MT',
+                json.loads(question.correct_answers or '[]'),
+                json.loads(question.options or '[]'),
+                submitted_answers,
             )
-            if correct_count == 4:
-                total_score += question.points or 9
-            elif correct_count == 3:
-                total_score += 6
-            elif correct_count == 2:
-                total_score += 2
 
     attempt.answers = json.dumps(answers)
     attempt.score = total_score
@@ -601,35 +665,37 @@ def create_test(request):
         sc_count = sum(1 for item in parsed_questions if item['type'] == 'SC')
         mc_count = sum(1 for item in parsed_questions if item['type'] == 'MC')
         mt_count = sum(1 for item in parsed_questions if item['type'] == 'MT')
-        if sc_count < 15 or mc_count < 5 or mt_count < 5:
+        if (
+            sc_count < STANDARD_QUESTION_COUNTS['SC']
+            or mc_count < STANDARD_QUESTION_COUNTS['MC']
+            or mt_count < STANDARD_QUESTION_COUNTS['MT']
+        ):
             raise ValueError(
                 f'Тақсимоти стандартӣ лозим аст: 15 SC / 5 MC / 5 MT. '
                 f'Ёфт шуд: {sc_count} SC / {mc_count} MC / {mt_count} MT.'
             )
-        sc_questions = random.sample([item for item in parsed_questions if item['type'] == 'SC'], 15)
-        mc_questions = random.sample([item for item in parsed_questions if item['type'] == 'MC'], 5)
-        mt_questions = random.sample([item for item in parsed_questions if item['type'] == 'MT'], 5)
-        selected_questions = sc_questions + mc_questions + mt_questions
-        random.shuffle(selected_questions)
-        if sum(item['points'] for item in selected_questions) != 100:
-            raise ValueError('Ҷамъбасти хол бояд 100 бошад.')
         with transaction.atomic():
             test = Test(title=title, description=description, time_limit=time_limit)
             test.save(force_insert=True)
-            for item in selected_questions:
+            for item in parsed_questions:
                 Question(
                     test_id=test.id,
                     question_type=item['type'],
                     question_text=item['text'],
                     options=json.dumps(item['options'], ensure_ascii=False),
                     correct_answers=json.dumps(item['correct'], ensure_ascii=False),
-                    points=item['points'],
+                    points=STANDARD_QUESTION_POINTS[item['type']],
                 ).save(force_insert=True)
     except Exception as exc:
         logging.getLogger(__name__).exception('DOCX test import failed')
         flash(request, f'Файли DOCX хонда нашуд: {exc}', 'danger')
         return redirect('create_test')
-    flash(request, f'Тести «{title}» бо {len(parsed_questions)} савол аз DOCX сохта шуд.', 'success')
+    flash(
+        request,
+        f'Бонки тестии «{title}» бо {len(parsed_questions)} савол омода шуд. '
+        'Ба ҳар донишҷӯ 25 савол бо ҷамъбасти 60 хол пешниҳод мешавад.',
+        'success',
+    )
     return redirect('test_list')
 
 

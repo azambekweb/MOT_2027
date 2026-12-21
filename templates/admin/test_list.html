@@ -41,22 +41,23 @@
 <div class="empty-state">
     <div class="empty-icon">📝</div>
     <h3>Ҳеҷ тесте вуҷуд надорад</h3>
-    <a href="{{ url_for('create_test') }}" class="btn btn-success">+ Эҷоди тести нав</a>
-</div>
+    <a href="{{ url_for('create_test') }}" class="btn btn-success">+ Эҷоди тести нав</a></div>
 {% endif %}
 
 <style>
 .tests-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:25px}
-.data-table{width:100%;background:white;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.1);border-collapse:collapse}
-.data-table th{background:#34495e;color:white;padding:12px;text-align:left}
-.data-table td{padding:10px 12px;border-bottom:1px solid #ecf0f1}
-.badge-success{background:#2ecc71;color:white;padding:4px 12px;border-radius:20px;font-size:12px}
-.badge-danger{background:#e74c3c;color:white;padding:4px 12px;border-radius:20px;font-size:12px}
+.data-table{width:100%;background:var(--bg-card);border-radius:var(--radius-md);overflow:hidden;box-shadow:var(--shadow-md);border-collapse:collapse}
+.data-table th{background:var(--primary);color:white;padding:12px;text-align:left}
+.data-table td{padding:10px 12px;border-bottom:1px solid var(--border)}
+.badge-success{background:var(--success);color:white;padding:4px 12px;border-radius:20px;font-size:12px}
+.badge-danger{background:var(--danger);color:white;padding:4px 12px;border-radius:20px;font-size:12px}
 .actions{display:flex;gap:8px}
-.btn-sm{padding:5px 12px;border-radius:6px;text-decoration:none;font-size:12px}
-.btn-warning{background:#e67e22;color:white}
-.btn-danger{background:#e74c3c;color:white}
-.empty-state{text-align:center;padding:60px;background:white;border-radius:12px}
+.btn-sm{padding:5px 12px;border-radius:var(--radius-sm);text-decoration:none;font-size:12px;border:none;cursor:pointer;transition:var(--transition)}
+.btn-warning{background:var(--accent);color:white}
+.btn-danger{background:var(--danger);color:white}
+.btn-success{background:var(--success);color:white}
+.btn:hover{transform:translateY(-1px);box-shadow:var(--shadow-sm)}
+.empty-state{text-align:center;padding:60px;background:var(--bg-card);border-radius:var(--radius-md)}
 .empty-icon{font-size:64px;margin-bottom:15px}
 @media(max-width:768px){.tests-header{flex-direction:column;gap:15px}.data-table{display:block;overflow-x:auto}}
 </style>

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Натиҷаҳои тест</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261221-6">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         * {
@@ -12,31 +12,33 @@
             padding: 0;
             box-sizing: border-box;
         }
-        
+
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: var(--bg-page);
             min-height: 100vh;
         }
-        
+
         .student-container {
             max-width: 1000px;
             margin: 0 auto;
             padding: 40px 20px;
+            position: relative;
+            z-index: 2;
         }
-        
+
         .student-header {
-            background: white;
-            border-radius: 20px;
+            background: var(--bg-card);
+            border-radius: var(--radius-lg);
             padding: 25px 30px;
             margin-bottom: 30px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            box-shadow: var(--shadow-md);
             animation: slideDown 0.5s ease;
         }
-        
+
         @keyframes slideDown {
             from {
                 opacity: 0;
@@ -47,72 +49,72 @@
                 transform: translateY(0);
             }
         }
-        
+
         .student-header h2 {
-            color: #2c3e50;
+            color: var(--text-primary);
             font-size: 24px;
             display: flex;
             align-items: center;
             gap: 10px;
         }
-        
+
         .student-header h2 i {
-            color: #3498db;
+            color: var(--primary);
             font-size: 28px;
         }
-        
+
         .btn {
             padding: 12px 24px;
             border: none;
-            border-radius: 12px;
+            border-radius: var(--radius-md);
             font-size: 14px;
             font-weight: 600;
             cursor: pointer;
-            transition: all 0.3s ease;
+            transition: var(--transition);
             text-decoration: none;
             display: inline-flex;
             align-items: center;
             gap: 8px;
         }
-        
+
         .btn-danger {
-            background: #e74c3c;
+            background: var(--danger);
             color: white;
         }
-        
+
         .btn-danger:hover {
-            background: #c0392b;
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(231, 76, 60, 0.3);
+            background: var(--accent-hover);
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: var(--shadow-md);
         }
-        
+
         .btn-primary {
-            background: #3498db;
+            background: var(--primary);
             color: white;
         }
-        
+
         .btn-primary:hover {
-            background: #2980b9;
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(52, 152, 219, 0.3);
+            background: var(--primary-hover);
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: var(--shadow-md);
         }
-        
+
         .results-content {
             display: flex;
             flex-direction: column;
             gap: 25px;
         }
-        
+
         .result-card {
-            background: white;
-            border-radius: 20px;
+            background: var(--bg-card);
+            border-radius: var(--radius-lg);
             padding: 25px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-            border-left: 6px solid #3498db;
-            transition: all 0.3s ease;
+            box-shadow: var(--shadow-md);
+            border-left: 4px solid var(--primary);
+            transition: var(--transition);
             animation: fadeInUp 0.5s ease;
         }
-        
+
         @keyframes fadeInUp {
             from {
                 opacity: 0;
@@ -123,68 +125,68 @@
                 transform: translateY(0);
             }
         }
-        
+
         .result-card:hover {
             transform: translateY(-3px);
-            box-shadow: 0 15px 40px rgba(52, 152, 219, 0.15);
+            box-shadow: var(--shadow-lg);
         }
-        
+
         .result-card h3 {
-            color: #2c3e50;
+            color: var(--text-primary);
             font-size: 22px;
             margin-bottom: 20px;
             display: flex;
             align-items: center;
             gap: 10px;
         }
-        
+
         .result-card h3 i {
-            color: #3498db;
+            color: var(--primary);
         }
-        
+
         .result-details {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 25px;
         }
-        
+
         .result-score {
             text-align: center;
             padding: 25px;
-            background: linear-gradient(135deg, #f8f9fa, #e9ecef);
-            border-radius: 15px;
+            background: linear-gradient(135deg, var(--bg-muted), var(--primary-light));
+            border-radius: var(--radius-md);
         }
-        
+
         .score-label {
             display: block;
             font-size: 14px;
-            color: #7f8c8d;
+            color: var(--text-secondary);
             margin-bottom: 10px;
         }
-        
+
         .score-value {
             font-size: 48px;
             font-weight: bold;
         }
-        
+
         .score-value.high-score {
-            color: #2ecc71;
+            color: var(--success);
         }
-        
+
         .score-value.good-score {
-            color: #3498db;
+            color: var(--primary);
         }
-        
+
         .score-value.low-score {
-            color: #e67e22;
+            color: var(--accent);
         }
-        
+
         .result-stats {
             padding: 25px;
-            background: #f8f9fa;
-            border-radius: 15px;
+            background: var(--bg-muted);
+            border-radius: var(--radius-md);
         }
-        
+
         .result-stats p {
             margin: 12px 0;
             font-size: 16px;
@@ -192,83 +194,83 @@
             justify-content: space-between;
             align-items: center;
         }
-        
+
         .result-stats strong {
-            color: #2c3e50;
+            color: var(--text-primary);
         }
-        
+
         .stat-value {
             font-weight: bold;
-            color: #3498db;
+            color: var(--primary);
         }
-        
+
         .stat-value.correct {
-            color: #2ecc71;
+            color: var(--success);
         }
-        
+
         .stat-value.wrong {
-            color: #e74c3c;
+            color: var(--danger);
         }
-        
+
         .answers-details {
             grid-column: span 2;
             margin-top: 20px;
         }
-        
+
         .answers-details summary {
             cursor: pointer;
-            color: #3498db;
+            color: var(--primary);
             font-weight: bold;
             padding: 10px;
-            background: #f8f9fa;
-            border-radius: 10px;
-            transition: all 0.3s ease;
+            background: var(--bg-muted);
+            border-radius: var(--radius-sm);
+            transition: var(--transition);
         }
-        
+
         .answers-details summary:hover {
-            background: #e3f2fd;
+            background: var(--primary-light);
         }
-        
+
         .answers-list {
             margin-top: 15px;
             padding: 15px;
-            background: #f8f9fa;
-            border-radius: 10px;
+            background: var(--bg-muted);
+            border-radius: var(--radius-sm);
             max-height: 300px;
             overflow-y: auto;
             font-family: 'Courier New', monospace;
             font-size: 13px;
         }
-        
+
         .no-results {
             text-align: center;
             padding: 60px;
-            background: white;
-            border-radius: 20px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            background: var(--bg-card);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-md);
         }
-        
+
         .no-results i {
             font-size: 64px;
-            color: #bdc3c7;
+            color: var(--text-muted);
             margin-bottom: 20px;
         }
-        
+
         .no-results p {
             font-size: 18px;
-            color: #7f8c8d;
+            color: var(--text-secondary);
             margin-bottom: 25px;
         }
-        
+
         @media (max-width: 768px) {
             .result-details {
                 grid-template-columns: 1fr;
             }
-            
+
             .answers-details {
                 grid-column: span 1;
             }
-            
+
             .student-header {
                 flex-direction: column;
                 gap: 15px;
@@ -278,6 +280,7 @@
     </style>
 </head>
 <body>
+    <div class="bg-canvas"></div>
     <div class="student-container">
         <div class="student-header">
             <h2>
@@ -308,11 +311,11 @@
                         
                         <div class="result-stats">
                             <p>
-                                <strong><i class="fas fa-check-circle" style="color: #2ecc71;"></i> Ҷавобҳои дуруст:</strong>
+                                <strong><i class="fas fa-check-circle" style="color: var(--success);"></i> Холҳои бадастомада:</strong>
                                 <span class="stat-value correct">{{ attempt.score }}</span>
                             </p>
                             <p>
-                                <strong><i class="fas fa-times-circle" style="color: #e74c3c;"></i> Ҷавобҳои нодуруст:</strong>
+                                <strong><i class="fas fa-times-circle" style="color: var(--danger);"></i> Холҳои боқимонда:</strong>
                                 <span class="stat-value wrong">{{ attempt.max_score - attempt.score }}</span>
                             </p>
                             <p>
@@ -350,4 +353,5 @@
         </div>
     </div>
 </body>
+<script src="{{ url_for('static', filename='js/cursor-glow.js') }}?v=20261221-2"></script>
 </html>

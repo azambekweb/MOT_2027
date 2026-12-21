@@ -1,6 +1,20 @@
 {% extends "admin/admin_base.html" %}
 {% block title %}{{ test.title }}{% endblock %}
 {% block content %}
+<style>
+.view-test-container{max-width:900px;margin:0 auto}
+.view-test-container h2{color:var(--primary);font-size:24px;margin-bottom:10px}
+.view-test-container > p{color:var(--text-secondary);margin-bottom:20px}
+.view-test-container ol{padding-left:20px}
+.view-test-container li{margin-bottom:20px;padding:15px;background:var(--bg-card);border-radius:var(--radius-md);box-shadow:var(--shadow-sm);border-left:4px solid var(--primary)}
+.view-test-container li p{color:var(--text-primary);font-weight:600;margin-bottom:8px}
+.view-test-container li small{color:var(--text-secondary)}
+.view-test-container li ul{padding-left:20px;margin:8px 0}
+.view-test-container li ul li{background:none;border:none;box-shadow:none;padding:2px;margin:0;color:var(--text-primary);font-weight:400}
+.view-test-container > a{display:inline-flex;align-items:center;gap:8px;color:var(--primary);text-decoration:none;font-weight:600;padding:10px 20px;border-radius:var(--radius-sm);transition:var(--transition)}
+.view-test-container > a:hover{background:var(--primary-light)}
+</style>
+<div class="view-test-container">
 <h2>{{ test.title }}</h2>
 {% if test.description %}<p>{{ test.description }}</p>{% endif %}
 <p>Мӯҳлат: {{ test.time_limit }} дақиқа · Саволҳо: {{ questions|length }}</p>
@@ -13,5 +27,6 @@
   </li>
   {% endfor %}
 </ol>
-<a href="{{ url_for('test_list') }}">Бозгашт</a>
+<a href="{{ url_for('test_list') }}">← Бозгашт</a>
+</div>
 {% endblock %}

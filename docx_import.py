@@ -37,7 +37,7 @@ def _parse_table_layout(document):
                             "text": current["text"],
                             "options": current["options"],
                             "correct": [current["options"][0]],
-                            "points": 2,
+                            "points": 1,
                         })
                     current = {"text": cells[1], "options": []}
                 elif label and current is not None:
@@ -48,7 +48,7 @@ def _parse_table_layout(document):
                     "text": current["text"],
                     "options": current["options"],
                     "correct": [current["options"][0]],
-                    "points": 2,
+                    "points": 1,
                 })
 
         elif column_count == 3:
@@ -65,7 +65,7 @@ def _parse_table_layout(document):
                             "text": current["text"],
                             "options": current["options"],
                             "correct": correct,
-                            "points": 5,
+                            "points": 3,
                         })
                     current = {"text": cells[1], "options": [], "marked": []}
                 elif label and current is not None:
@@ -80,7 +80,7 @@ def _parse_table_layout(document):
                         "text": current["text"],
                         "options": current["options"],
                         "correct": correct,
-                        "points": 5,
+                        "points": 3,
                     })
 
         elif column_count == 4:
@@ -109,7 +109,7 @@ def _parse_table_layout(document):
                         "text": cells[1],
                         "options": left_items + right_items,
                         "correct": ["A", "B", "C", "D"],
-                        "points": 9,
+                        "points": 6,
                     })
 
     return questions
@@ -131,7 +131,7 @@ def _parse_paragraph_layout(document):
                 "text": question_text,
                 "options": options[:],
                 "correct": [options[0]],
-                "points": 2,
+                "points": 1,
             })
         question_text = None
         options = []

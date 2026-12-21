@@ -1,4 +1,405 @@
-/* Shared base styles; pages keep their component-specific styling inline. */
-html { font-family: "Segoe UI", Tahoma, sans-serif; }
-body { margin: 0; color: #263238; }
-button, input, select, textarea { font: inherit; }
+/* === ПАЛЕТРАИ РАНГИ 3-РАНГА === */
+/* Ҳама рангҳо бо RGBA — дар тамоми лоиҳа мутобиқ */
+
+:root {
+    /* === 3 РАНГИ АСОСӢ (танҳо ин 3 ранг ва шаффофияти онҳо) === */
+    --primary: rgba(15, 76, 129, 1);
+    --mid: rgba(74, 111, 156, 1);
+    --accent: rgba(212, 160, 23, 1);
+
+    /* === ХОСИЯТҲОИ ОНҲО — ТАҒЙИРИ TANHO ALPHA === */
+    --primary-light: rgba(15, 76, 129, 0.16);
+    --primary-lighter: rgba(15, 76, 129, 0.08);
+    --primary-hover: rgba(15, 76, 129, 0.92);
+    --primary-border: rgba(15, 76, 129, 0.70);
+    --mid-light: rgba(74, 111, 156, 0.16);
+    --mid-strong: rgba(74, 111, 156, 0.22);
+    --primary-orb: rgba(15, 76, 129, 0.20);
+    --primary-halo: rgba(15, 76, 129, 0.24);
+    --mid-halo: rgba(74, 111, 156, 0.20);
+    --accent-orb: rgba(212, 160, 23, 0.15);
+    --accent-halo: rgba(212, 160, 23, 0.18);
+    --accent-light: rgba(212, 160, 23, 0.16);
+    --accent-shade: rgba(212, 160, 23, 0.82);
+    --accent-hover: rgba(212, 160, 23, 1);
+    --success: rgba(15, 76, 129, 1);
+    --success-light: rgba(15, 76, 129, 0.10);
+    --danger: rgba(15, 76, 129, 1);
+    --danger-light: rgba(15, 76, 129, 0.10);
+
+    /* === РАНГҲОИ НЕЙТРАЛӢ (сафед/сиёҳ бо alpha) === */
+    --bg-page: rgba(15, 76, 129, 0.12);
+    --bg-card: rgba(255, 255, 255, 1);
+    --bg-muted: rgba(15, 76, 129, 0.08);
+    --border: rgba(15, 76, 129, 0.70);
+    --text-primary: rgba(0, 0, 0, 1);
+    --text-secondary: rgba(0, 0, 0, 0.55);
+    --text-muted: rgba(0, 0, 0, 0.65);
+    --white-sheen: rgba(255, 255, 255, 0.2);
+    --cursor-highlight: rgba(212, 160, 23, 0.08);
+
+    /* === СОЯҲО (SHADOWS) === */
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+    --shadow-md: 0 4px 12px rgba(15, 76, 129, 0.08);
+    --shadow-lg: 0 12px 32px rgba(15, 76, 129, 0.12);
+
+    /* === РАДИУС === */
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-full: 50px;
+
+    /* === ТРАНЗИТСИЯ — танҳо transform ва opacity === */
+    --transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                  opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+    /* === ГЛОУ (GLOW) барои hover === */
+    --glow-primary: 0 0 20px rgba(15, 76, 129, 0.4);
+    --glow-accent: 0 0 20px rgba(212, 160, 23, 0.4);
+}
+
+html {
+    font-family: "Segoe UI", Tahoma, sans-serif;
+}
+
+body {
+    margin: 0;
+    color: var(--text-primary);
+    position: relative;
+    overflow-x: hidden;
+    isolation: isolate;
+}
+
+button, input, select, textarea {
+    font: inherit;
+}
+
+/* === АНИМАЦИЯИ ФОН — 3 ранг, 20-сония === */
+.bg-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    overflow: hidden;
+    background:
+        radial-gradient(ellipse at 20% 30%, var(--primary-halo), transparent 50%),
+        radial-gradient(ellipse at 80% 70%, var(--accent-halo), transparent 50%),
+        radial-gradient(ellipse at 50% 50%, var(--mid-halo), transparent 60%);
+}
+
+/* Шаклҳои шаффофи суст дар фон */
+.bg-canvas::before,
+.bg-canvas::after {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(60px);
+    opacity: 0.3;
+}
+
+.bg-canvas::before {
+    width: 400px;
+    height: 400px;
+    background: var(--primary-orb);
+    top: 10%;
+    left: 10%;
+    animation: float1 25s ease-in-out infinite;
+}
+
+.bg-canvas::after {
+    width: 350px;
+    height: 350px;
+    background: var(--accent-orb);
+    bottom: 10%;
+    right: 10%;
+    animation: float2 30s ease-in-out infinite;
+}
+
+@keyframes float1 {
+    0%, 100% { transform: translate(0, 0); }
+    33% { transform: translate(100px, 50px); }
+    66% { transform: translate(-50px, 80px); }
+}
+
+@keyframes float2 {
+    0%, 100% { transform: translate(0, 0); }
+    33% { transform: translate(-80px, -40px); }
+    66% { transform: translate(60px, -70px); }
+}
+
+/* === ЭФФЕКТИ КУРСОР — нур аз паси курсор === */
+.cursor-glow {
+    position: fixed;
+    width: 300px;
+    height: 300px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--cursor-highlight), transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+    transform: translate(-50%, -50%);
+    transition: opacity 0.3s ease;
+    opacity: 0;
+}
+
+body:hover .cursor-glow {
+    opacity: 1;
+}
+
+.student-container {
+    position: relative;
+    z-index: 2;
+}
+
+/* === ТУГМАҲО — hover/pressed effekti === */
+.btn,
+.btn-primary,
+.btn-success,
+.btn-danger,
+.btn-warning,
+.btn-info,
+.btn-secondary,
+.btn-sm,
+.header-submit {
+    position: relative;
+    overflow: hidden;
+    transition: var(--transition);
+}
+
+.btn,
+.btn-primary,
+.btn-success,
+.btn-danger,
+.btn-warning,
+.btn-info,
+.btn-secondary,
+.btn-sm,
+.header-submit {
+    transition: var(--transition) !important;
+}
+
+.btn-primary,
+.btn-success,
+.btn-danger,
+.btn-info,
+.btn-secondary,
+.btn-sm {
+    background-image: linear-gradient(135deg, var(--primary), var(--mid)) !important;
+}
+
+.btn-warning,
+.header-submit {
+    background-image: linear-gradient(135deg, var(--accent), var(--accent-shade)) !important;
+}
+
+.btn-primary:hover,
+.btn-success:hover,
+.btn-danger:hover,
+.btn-info:hover,
+.btn-secondary:hover,
+.btn-sm:hover {
+    background-image: linear-gradient(135deg, var(--mid), var(--primary)) !important;
+}
+
+.btn-warning:hover,
+.header-submit:hover {
+    background-image: linear-gradient(135deg, var(--accent-shade), var(--accent)) !important;
+}
+
+/* Нури сафед аз чап ба рост ҳангоми hover */
+.btn::before,
+.btn-primary::before,
+.btn-success::before,
+.btn-danger::before,
+.btn-warning::before,
+.btn-info::before,
+.btn-secondary::before,
+.btn-sm::before,
+.header-submit::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform: translateX(-100%);
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(
+        90deg,
+        transparent,
+        var(--white-sheen),
+        transparent
+    );
+    transition: transform 0.4s ease;
+    pointer-events: none;
+}
+
+.btn:hover::before,
+.btn-primary:hover::before,
+.btn-success:hover::before,
+.btn-danger:hover::before,
+.btn-warning:hover::before,
+.btn-info:hover::before,
+.btn-secondary:hover::before,
+.btn-sm:hover::before,
+.header-submit:hover::before {
+    transform: translateX(100%);
+}
+
+/* hover: scale + glow */
+.btn-primary:hover,
+.btn-info:hover {
+    transform: scale(1.03);
+    box-shadow: var(--glow-primary);
+}
+
+.btn-success:hover {
+    transform: scale(1.03);
+    box-shadow: var(--glow-primary);
+}
+
+.btn-warning:hover {
+    transform: scale(1.03);
+    box-shadow: var(--glow-accent);
+}
+
+.btn-secondary:hover,
+.btn-sm:hover,
+.header-submit:hover {
+    transform: scale(1.03);
+    box-shadow: var(--glow-primary);
+}
+
+.btn-danger:hover {
+    transform: scale(1.03);
+    box-shadow: var(--glow-accent);
+}
+
+/* pressed: scale 0.97 */
+.btn:active,
+.btn-primary:active,
+.btn-success:active,
+.btn-danger:active,
+.btn-warning:active,
+.btn-info:active,
+.btn-secondary:active,
+.btn-sm:active,
+.header-submit:active {
+    transform: scale(0.97);
+}
+
+/* Contrast-safe text and keyboard focus across templates. */
+.btn-warning,
+.header-submit,
+.test-timer,
+.question-type,
+.warning-message,
+.admin-sidebar a:hover,
+.admin-sidebar a.active {
+    color: var(--text-primary) !important;
+}
+
+.alert-danger,
+.alert-warning,
+.hint,
+.item-number,
+.score-value.low-score,
+.stat-value.wrong {
+    color: var(--text-primary) !important;
+}
+
+.admin-link a:hover,
+.back-link a:hover {
+    color: var(--text-primary) !important;
+}
+
+.form-group input:focus-visible,
+.form-group textarea:focus-visible,
+.form-group select:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 3px solid var(--primary) !important;
+    outline-offset: 3px;
+}
+
+button:not(:disabled):hover,
+a.btn:hover {
+    transform: scale(1.03);
+}
+
+button:not(:disabled):active,
+a.btn:active {
+    transform: scale(0.97);
+}
+
+/* Иконҳои маҳаллӣ: китобхонаи берунӣ нест */
+.fas {
+    display: inline-block;
+    min-width: 1em;
+    font-style: normal;
+    text-align: center;
+}
+.fa-users::before { content: "●"; }
+.fa-plus::before, .fa-plus-circle::before { content: "+"; }
+.fa-minus::before { content: "-"; }
+.fa-trash::before, .fa-trash-alt::before { content: "×"; }
+.fa-save::before { content: "✓"; }
+.fa-times::before { content: "×"; }
+.fa-eye::before { content: "○"; }
+.fa-clock::before, .fa-calendar-alt::before { content: "◷"; }
+.fa-play::before { content: "▶"; }
+.fa-sign-out-alt::before, .fa-arrow-left::before { content: "←"; }
+.fa-sign-in-alt::before { content: "→"; }
+.fa-user::before, .fa-id-card::before, .fa-user-plus::before, .fa-user-shield::before { content: "●"; }
+.fa-lock::before { content: "◆"; }
+.fa-list::before, .fa-layer-group::before, .fa-folder::before, .fa-folder-open::before { content: "▤"; }
+.fa-file-alt::before, .fa-file-excel::before { content: "▧"; }
+.fa-check-circle::before { content: "✓"; }
+.fa-times-circle::before { content: "×"; }
+.fa-percent::before { content: "%"; }
+.fa-exclamation-circle::before { content: "!"; }
+.fa-chart-line::before { content: "⌁"; }
+.fa-tachometer-alt::before { content: "◉"; }
+.fa-graduation-cap::before { content: "◆"; }
+
+/* === PREFERS-REDUCED-MOTION === */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    .bg-canvas,
+    .bg-canvas::before,
+    .bg-canvas::after {
+        animation: none !important;
+    }
+
+    .cursor-glow {
+        display: none !important;
+    }
+
+    .btn::before,
+    .btn-primary::before,
+    .btn-success::before,
+    .btn-danger::before,
+    .btn-warning::before,
+    .btn-info::before,
+    .btn-secondary::before,
+    .btn-sm::before,
+    .header-submit::before {
+        display: none !important;
+    }
+
+    button:not(:disabled):hover,
+    a.btn:hover,
+    button:not(:disabled):active,
+    a.btn:active {
+        transform: none !important;
+    }
+}
