@@ -26,7 +26,7 @@
         .save-status{position:fixed;right:18px;top:auto;bottom:10px;z-index:1100;background:var(--bg-card);border:2px solid var(--border);border-radius:var(--radius-full);padding:7px 12px;font-weight:700;font-size:13px}.save-status.online{color:var(--text-primary)}.save-status.offline{color:var(--text-primary)}
         .questions-layout{position:fixed;inset:64px 0 46px 0;padding:12px 5vw;display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px}
         .question-nav{background:var(--bg-card);border-radius:var(--radius-md);padding:10px 8px;overflow:auto;align-self:stretch}.question-nav h2{font-size:13px;text-align:center;margin:4px 0 8px}.question-list{display:flex;flex-direction:column;gap:6px}
-        .question-number{width:44px;height:44px;margin:auto;border:2px solid var(--border);border-radius:50%;background:var(--bg-card);color:var(--text-primary);font-weight:700;cursor:pointer;transition:var(--transition)}.question-number.answered{background:var(--success);color:white;border-color:var(--success)}.question-number.unanswered{background:var(--bg-card)}.question-number.current{outline:3px solid var(--text-primary);outline-offset:2px}
+        .question-number{width:44px;height:44px;margin:auto;border:2px solid var(--border);border-radius:50%;background:var(--bg-card);color:var(--text-primary);font-weight:700;cursor:pointer;transition:var(--transition)}.question-number.answered{background:var(--success);color:white;border-color:var(--success)}.question-number.unanswered{background:var(--bg-card)}.question-number.current{outline:3px solid var(--text-primary);outline-offset:2px}.question-number:disabled{opacity:.7;cursor:not-allowed}
         main{min-width:0}.question-card{height:100%;background:var(--bg-card);border-radius:var(--radius-lg);padding:18px 26px;overflow:auto;border-left:4px solid var(--primary);box-shadow:var(--shadow-md)}.question-card.hidden{display:none}
         .question-header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;padding-bottom:8px;border-bottom:2px solid var(--border)}.question-header h2{font-size:20px;margin:0}.question-type{background:var(--accent);color:var(--text-primary);padding:5px 12px;border-radius:var(--radius-full);font-size:12px}.question-text h3{font-size:22px;line-height:1.35;margin:0 0 12px;padding:14px 18px;background:var(--bg-muted);border-radius:var(--radius-sm)}
         fieldset{border:0;padding:0;margin:0}.options{display:flex;flex-direction:column;gap:7px}.option{display:flex;align-items:center;padding:10px 14px;background:var(--bg-muted);border:2px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-size:19px;line-height:1.3;transition:var(--transition)}.option:hover{background:var(--primary-light);border-color:var(--primary)}.option input{flex:none;margin:0 12px 0 0;width:20px;height:20px}.hint{color:var(--primary);font-size:14px;margin-top:10px;font-weight:700}
@@ -134,6 +134,17 @@ const attemptId = {{ attempt.id }};
 const saveUrl = {{ url_for('save_answers', attempt_id=attempt.id)|tojson }};
 const storageKey = `test_answers_${attemptId}`;
 const savedAnswers = JSON.parse({{ saved_answers_json|tojson }});
+let localSavedAnswers = {};
+try {
+    const storedAnswers = JSON.parse(localStorage.getItem(storageKey) || '{}');
+    if (storedAnswers && typeof storedAnswers === 'object' && !Array.isArray(storedAnswers)) {
+        localSavedAnswers = storedAnswers;
+    }
+} catch (error) {}
+const acceptedQuestionIds = new Set([
+    ...(Array.isArray(savedAnswers.__accepted_question_ids) ? savedAnswers.__accepted_question_ids : []),
+    ...(Array.isArray(localSavedAnswers.__accepted_question_ids) ? localSavedAnswers.__accepted_question_ids : [])
+].map(String));
 let submitted = false;
 let warnedFive = {{ 'true' if time_left <= 300 else 'false' }};
 let warnedOne = {{ 'true' if time_left <= 60 else 'false' }};
@@ -159,11 +170,20 @@ function serializeAnswers() {
     return result;
 }
 
+function localAnswerState() {
+    return {
+        ...serializeAnswers(),
+        __accepted_question_ids: Array.from(acceptedQuestionIds).map(Number)
+    };
+}
+
 function restoreAnswers() {
     document.querySelectorAll('.question-card').forEach(card => {
         const id = card.dataset.questionId;
         const type = card.dataset.type;
-        const value = savedAnswers[id];
+        const value = Object.prototype.hasOwnProperty.call(localSavedAnswers, id)
+            ? localSavedAnswers[id]
+            : savedAnswers[id];
         if (type === 'SC' && typeof value === 'string') {
             card.querySelectorAll(`input[name="q_${id}"]`).forEach(input => input.checked = input.value === value);
         } else if (type === 'MC' && Array.isArray(value)) {
@@ -198,6 +218,8 @@ function updateProgress() {
 }
 
 function showQuestion(index, moveFocus=false) {
+    const targetCard = document.querySelector(`.question-card[data-index="${index}"]`);
+    if (!targetCard || acceptedQuestionIds.has(targetCard.dataset.questionId)) return false;
     let activeCard = null;
     document.querySelectorAll('.question-card').forEach(card => {
         const active = card.dataset.index == index;
@@ -213,23 +235,64 @@ function showQuestion(index, moveFocus=false) {
         activeCard.querySelector('.question-text h3').focus();
         document.getElementById('liveStatus').textContent = `Саволи ${index} кушода шуд`;
     }
+    return true;
+}
+
+function lockAcceptedQuestion(questionId) {
+    const card = document.querySelector(`.question-card[data-question-id="${questionId}"]`);
+    const number = document.querySelector(`.question-number[data-question-id="${questionId}"]`);
+    if (!card || !number) return;
+
+    card.querySelectorAll('input, select, .question-navigation button').forEach(control => {
+        control.disabled = true;
+    });
+    number.disabled = true;
+    number.classList.add('accepted');
+    number.setAttribute('aria-label', `Саволи ${number.textContent.trim()} (ҷавоб қабул шудааст)`);
+    number.title = 'Ҷавоб қабул шудааст';
+}
+
+function nextAvailableQuestion(index) {
+    const cards = Array.from(document.querySelectorAll('.question-card'));
+    for (let offset = 1; offset <= cards.length; offset++) {
+        const nextIndex = ((index - 1 + offset) % cards.length) + 1;
+        const card = cards[nextIndex - 1];
+        if (!acceptedQuestionIds.has(card.dataset.questionId)) return nextIndex;
+    }
+    return null;
 }
 
 function skipQuestion(index) {
-    const total = document.querySelectorAll('.question-card').length;
-    showQuestion(index < total ? index + 1 : 1, true);
+    const nextIndex = nextAvailableQuestion(index);
+    if (nextIndex === null || nextIndex === index) {
+        document.getElementById('liveStatus').textContent = 'Саволи дигари кушода барои гузаштан нест.';
+        return;
+    }
+    showQuestion(nextIndex, true);
 }
 
 function answerChanged() {
     updateProgress();
 }
 
-function acceptAnswer(index) {
-    const answers = serializeAnswers();
-    localStorage.setItem(storageKey, JSON.stringify(answers));
-    updateSaveStatus('saving');
-    flushAnswers(true);
-    showQuestion(index < document.querySelectorAll('.question-card').length ? index + 1 : index, true);
+async function acceptAnswer(index) {
+    const card = document.querySelector(`.question-card[data-index="${index}"]`);
+    if (!card || acceptedQuestionIds.has(card.dataset.questionId)) return;
+    if (!isAnswered(card)) {
+        document.getElementById('liveStatus').textContent = 'Аввал ҷавоб интихоб кунед ё «Гузаштан»-ро пахш кунед.';
+        return;
+    }
+
+    acceptedQuestionIds.add(card.dataset.questionId);
+    lockAcceptedQuestion(card.dataset.questionId);
+    localStorage.setItem(storageKey, JSON.stringify(localAnswerState()));
+    const nextIndex = nextAvailableQuestion(index);
+    await flushAnswers();
+    if (nextIndex === null) {
+        document.getElementById('liveStatus').textContent = 'Ҳамаи саволҳо қабул шуданд. Акнун метавонед тестро анҷом диҳед.';
+        return;
+    }
+    showQuestion(nextIndex, true);
 }
 
 function updateSaveStatus(state) {
@@ -238,37 +301,72 @@ function updateSaveStatus(state) {
     status.textContent = state === 'offline' ? 'Интернет нест — ҷавобҳо дар браузер нигоҳ дошта мешаванд' : state === 'saving' ? 'Ҷавобҳо сабт мешаванд…' : 'Ҷавобҳо сабт шуданд';
 }
 
-async function flushAnswers(fromAccept=false) {
+async function flushAnswers() {
     const answers = serializeAnswers();
-    localStorage.setItem(storageKey, JSON.stringify(answers));
+    localStorage.setItem(storageKey, JSON.stringify(localAnswerState()));
+    updateSaveStatus('saving');
     if (!navigator.onLine) {
         updateSaveStatus('offline');
-        return;
+        return false;
     }
     try {
         const response = await fetch(saveUrl, {
             method: 'POST',
             headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('input[name="_csrf_token"]').value},
-            body: JSON.stringify({answers})
+            body: JSON.stringify({answers, accepted_question_ids: Array.from(acceptedQuestionIds).map(Number)})
         });
         if (!response.ok) throw new Error('save failed');
         localStorage.removeItem(storageKey);
         updateSaveStatus('saved');
-        if (fromAccept) document.getElementById('liveStatus').textContent = 'Ҷавоб қабул ва сабт шуд';
+        return true;
     } catch (error) {
         updateSaveStatus('offline');
+        return false;
     }
+}
+
+function prepareAcceptedAnswersForSubmit() {
+    const form = document.getElementById('testForm');
+    document.querySelectorAll('.question-card').forEach(card => {
+        if (acceptedQuestionIds.has(card.dataset.questionId)) {
+            card.querySelectorAll('input, select').forEach(control => {
+                if (
+                    control.disabled
+                    && (control.tagName === 'SELECT' || control.checked)
+                    && control.name
+                ) {
+                    const hiddenAnswer = document.createElement('input');
+                    hiddenAnswer.type = 'hidden';
+                    hiddenAnswer.name = control.name;
+                    hiddenAnswer.value = control.value;
+                    form.appendChild(hiddenAnswer);
+                }
+            });
+        }
+    });
+}
+
+async function submitTestForm() {
+    await flushAnswers();
+    prepareAcceptedAnswersForSubmit();
+    document.getElementById('testForm').submit();
 }
 
 function flushPendingOnLoad() {
     const pending = localStorage.getItem(storageKey);
     if (pending) {
         try {
-            const answers = JSON.parse(pending);
+            const pendingState = JSON.parse(pending);
+            const answers = Object.fromEntries(
+                Object.entries(pendingState).filter(([key]) => !key.startsWith('__'))
+            );
+            const acceptedIds = Array.isArray(pendingState.__accepted_question_ids)
+                ? pendingState.__accepted_question_ids
+                : Array.from(acceptedQuestionIds).map(Number);
             fetch(saveUrl, {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('input[name="_csrf_token"]').value},
-                body: JSON.stringify({answers})
+                body: JSON.stringify({answers, accepted_question_ids: acceptedIds})
             }).then(response => { if (response.ok) localStorage.removeItem(storageKey); });
         } catch (error) {}
     }
@@ -313,8 +411,7 @@ function confirmFinalSubmit() {
     submitted = true;
     const form = document.getElementById('testForm');
     form.setAttribute('data-submitted', 'true');
-    flushAnswers();
-    setTimeout(() => form.submit(), 50);
+    submitTestForm();
 }
 
 let timer = document.getElementById('timer');
@@ -324,8 +421,7 @@ const timerInterval = setInterval(() => {
         clearInterval(timerInterval);
         submitted = true;
         document.getElementById('testForm').setAttribute('data-submitted', 'true');
-        flushAnswers();
-        setTimeout(() => document.getElementById('testForm').submit(), 50);
+        submitTestForm();
         return;
     }
     timeLeft--;
@@ -347,7 +443,7 @@ const timerInterval = setInterval(() => {
 window.addEventListener('beforeunload', event => {
     const form = document.getElementById('testForm');
     if (form && !form.hasAttribute('data-submitted')) {
-        localStorage.setItem(storageKey, JSON.stringify(serializeAnswers()));
+        localStorage.setItem(storageKey, JSON.stringify(localAnswerState()));
         event.preventDefault();
         event.returnValue = '';
     }
@@ -357,8 +453,23 @@ window.addEventListener('online', () => flushAnswers());
 
 document.addEventListener('DOMContentLoaded', () => {
     restoreAnswers();
+    acceptedQuestionIds.forEach(lockAcceptedQuestion);
     updateProgress();
-    showQuestion(1);
+    const firstAvailable = nextAvailableQuestion(0);
+    if (firstAvailable === null) {
+        const firstCard = document.querySelector('.question-card');
+        if (firstCard) {
+            firstCard.classList.remove('hidden');
+            const firstNumber = document.querySelector(`.question-number[data-question-number="${firstCard.dataset.index}"]`);
+            if (firstNumber) {
+                firstNumber.classList.add('current');
+                firstNumber.setAttribute('aria-current', 'step');
+            }
+        }
+        document.getElementById('liveStatus').textContent = 'Ҳамаи саволҳо қабул шудаанд. Акнун метавонед тестро анҷом диҳед.';
+    } else {
+        showQuestion(firstAvailable);
+    }
     flushPendingOnLoad();
     setInterval(() => flushAnswers(), 5000);
 });

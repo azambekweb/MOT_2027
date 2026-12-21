@@ -101,6 +101,35 @@ def _score_question(question_type, correct_answers, options, submitted):
     return 0
 
 
+def _is_complete_answer(question, submitted):
+    try:
+        options = json.loads(question.options or '[]')
+    except (TypeError, ValueError):
+        options = []
+
+    if question.question_type == 'SC':
+        return isinstance(submitted, str) and submitted in options
+    if question.question_type == 'MC':
+        return (
+            isinstance(submitted, list)
+            and bool(submitted)
+            and all(answer in options for answer in submitted)
+        )
+    if question.question_type == 'MT' and isinstance(submitted, dict):
+        return all(
+            submitted.get(f'q_{question.id}_{index}') in list('ABCD')
+            for index in range(1, 5)
+        )
+    return False
+
+
+def _accepted_question_ids(saved_state):
+    accepted = saved_state.get('__accepted_question_ids', [])
+    if not isinstance(accepted, list):
+        return set()
+    return {question_id for question_id in accepted if type(question_id) is int}
+
+
 def _get_attempt_questions(attempt, question_pool):
     try:
         saved_state = json.loads(attempt.answers or '{}')
@@ -282,7 +311,37 @@ def save_answers(request, attempt_id):
     except (TypeError, ValueError):
         current = {}
     question_ids = current.get('__question_ids')
-    current.update(answers)
+    if not isinstance(question_ids, list):
+        return JsonResponse({'error': 'Рӯйхати саволҳои кӯшиш нодуруст аст.'}, status=409)
+
+    selected_ids = set(question_ids)
+    accepted_ids = _accepted_question_ids(current)
+    requested_accepted = payload.get('accepted_question_ids', [])
+    if (
+        not isinstance(requested_accepted, list)
+        or any(type(question_id) is not int for question_id in requested_accepted)
+    ):
+        return JsonResponse({'error': 'Рӯйхати саволҳои қабулшуда нодуруст аст.'}, status=400)
+    requested_accepted = set(requested_accepted)
+    if not requested_accepted.issubset(selected_ids):
+        return JsonResponse({'error': 'Саволи қабулшуда ба ин кӯшиш тааллуқ надорад.'}, status=400)
+
+    question_map = {
+        question.id: question
+        for question in Question.objects.filter(id__in=selected_ids, test_id=attempt.test_id)
+    }
+    new_accepted_ids = requested_accepted - accepted_ids
+    for question_id in new_accepted_ids:
+        question = question_map.get(question_id)
+        if question is None or not _is_complete_answer(question, answers.get(str(question_id))):
+            return JsonResponse({'error': 'Барои қабул кардани савол ҷавоби пурра интихоб кунед.'}, status=400)
+
+    for question_id in selected_ids:
+        key = str(question_id)
+        if key in answers and question_id not in accepted_ids:
+            current[key] = answers[key]
+    accepted_ids.update(requested_accepted)
+    current['__accepted_question_ids'] = sorted(accepted_ids)
     if question_ids is not None:
         current['__question_ids'] = question_ids
     attempt.answers = json.dumps(current, ensure_ascii=False)
@@ -301,7 +360,7 @@ def submit_test(request, attempt_id):
     deadline = attempt.start_time + timedelta(minutes=attempt.test.time_limit)
     all_questions = list(Question.objects.filter(test_id=attempt.test_id))
     try:
-        questions, _ = _get_attempt_questions(attempt, all_questions)
+        questions, saved_state = _get_attempt_questions(attempt, all_questions)
     except ValueError as exc:
         flash(request, str(exc), 'danger')
         return redirect('student_dashboard')
@@ -317,9 +376,14 @@ def submit_test(request, attempt_id):
     answers = {}
     total_score = 0
     max_score = STANDARD_TOTAL_SCORE
+    accepted_ids = _accepted_question_ids(saved_state)
     for question in questions:
         if question.question_type == 'SC':
-            answer = request.POST.get(f'q_{question.id}')
+            answer = (
+                saved_state.get(str(question.id), '')
+                if question.id in accepted_ids
+                else request.POST.get(f'q_{question.id}')
+            )
             if answer:
                 answers[str(question.id)] = answer
             else:
@@ -331,7 +395,13 @@ def submit_test(request, attempt_id):
                 answer,
             )
         elif question.question_type == 'MC':
-            selected_answers = request.POST.getlist(f'q_{question.id}')
+            selected_answers = (
+                saved_state.get(str(question.id), [])
+                if question.id in accepted_ids
+                else request.POST.getlist(f'q_{question.id}')
+            )
+            if not isinstance(selected_answers, list):
+                selected_answers = []
             if selected_answers:
                 answers[str(question.id)] = selected_answers
             else:
@@ -344,8 +414,13 @@ def submit_test(request, attempt_id):
             )
         elif question.question_type == 'MT':
             submitted_answers = []
+            saved_matching = saved_state.get(str(question.id), {})
             for index in range(1, 5):
-                answer = request.POST.get(f'q_{question.id}_{index}')
+                answer = (
+                    saved_matching.get(f'q_{question.id}_{index}')
+                    if question.id in accepted_ids and isinstance(saved_matching, dict)
+                    else request.POST.get(f'q_{question.id}_{index}')
+                )
                 submitted_answers.append(answer)
                 if answer:
                     answers[f'{question.id}_{index}'] = answer
